@@ -33,7 +33,11 @@ async function main() {
   addEventListener('keydown', e => { if (e.key === 'Escape') app.cur.onMiss?.(); });
   await msg('Polishing', 94); app.go(modes.some(m => '#' + m.id === location.hash) ? location.hash.slice(1) : 'showroom');
   /* pick a resolution this GPU can hold: time real frames, reading a pixel back so the work has to finish */
-  if (!q.has('q')) { const g = stage.r.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 3; i++) { stage.touch(); stage.frameLoop(0); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - t) / 3; }; cost(); let c = cost(); while (stage.pr > 1 && c > 17) { const was = stage.pr; stage.pr = Math.max(1, was - .3); stage.resize(); cost(); const n = cost(); if (n > c * .95) { stage.pr = was; stage.resize(); break; } c = n; } } // stop as soon as fewer pixels no longer buy speed
+  if (!q.has('q')) {
+    const g = stage.r.getContext(), px = new Uint8Array(4), frame = () => { const t = performance.now(); stage.touch(); stage.frameLoop(0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
+    const cost = () => { for (let i = 0; i < 3; i++) frame(); return Math.min(...Array.from({ length: 6 }, frame)); }; // best of six after a warm-up, so one slow first frame can't decide it
+    let c = cost(); while (stage.pr > 1 && c > (stage.pr > 1.5 ? 20 : 30)) { const was = stage.pr; stage.pr = Math.max(1, was - .25); stage.resize(); const n = cost(); if (n > c * .95) { stage.pr = was; stage.resize(); break; } c = n; } // stop once fewer pixels no longer buy speed
+  }
   let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; app.cur.update(dt); stage.frameLoop(dt); requestAnimationFrame(loop); }; app.step = dt => { app.cur.update(dt); stage.touch(); stage.frameLoop(dt); }; requestAnimationFrame(loop); await next(); $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 900);
 }
 main().catch(e => { console.error(e); $('#loadmsg').textContent = /webgl/i.test(e.message) ? 'This browser could not start WebGL 2.' : 'Something went wrong while building the car. Reload to try again.'; });
