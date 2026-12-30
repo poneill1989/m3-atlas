@@ -18,7 +18,7 @@ async function main() {
   await Promise.race([document.fonts.load('700 40px "Barlow Condensed"').then(() => document.fonts.load('500 20px "Barlow Condensed"')), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
   const mem = navigator.deviceMemory || 8, small = Math.min(screen.width, screen.height) < 820, q = new URLSearchParams(location.search), tier = q.has('q') ? +q.get('q') : small ? 1 : mem < 4 ? 0 : 2;
   await msg('Lighting the studio', 8); const stage = new Stage($('#stage'), tier), M = makeMaterials();
-  await msg('Shaping the body', 25); const items = buildBody(tier === 2 ? 1 : tier === 1 ? .72 : .58); await msg('Building the S58', 60); items.push(...buildMech());
+  await msg('Shaping the body', 25); const dq = tier === 2 ? 1 : tier === 1 ? .52 : .42, items = buildBody(dq); await msg('Building the S58', 60); items.push(...buildMech(dq));
   await msg('Bolting it together', 82); const car = new Car(items, M); setPaint(M, PAINTS[0]); stage.setCar(car);
   const app = window.app = { stage, car, M, audio: new Engine(), panel: $('#panel'), hud: $('#hud'), calls: $('#calls'), wires: $('#wires'), cur: null };
   const snd = $('#snd'), lk = $('#look'); app.sound = v => { app.audio.toggle(v); snd.textContent = v ? 'Sound on' : 'Sound off'; snd.setAttribute('aria-pressed', v); }; app.askSound = () => { if (!app.soundAsked) { app.soundAsked = true; app.sound(true); } }; snd.onclick = () => { app.soundAsked = true; app.sound(!app.audio.on); };
@@ -33,7 +33,7 @@ async function main() {
   addEventListener('keydown', e => { if (e.key === 'Escape') app.cur.onMiss?.(); });
   await msg('Polishing', 94); app.go(modes.some(m => '#' + m.id === location.hash) ? location.hash.slice(1) : 'showroom');
   /* pick a resolution this GPU can hold: time real frames, reading a pixel back so the work has to finish */
-  if (!q.has('q')) { const g = stage.r.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 3; i++) { stage.touch(); stage.frameLoop(0); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - t) / 3; }; cost(); while (stage.pr > .8 && cost() > 15) { stage.pr = Math.max(.75, stage.pr - .3); stage.resize(); } }
+  if (!q.has('q')) { const g = stage.r.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 3; i++) { stage.touch(); stage.frameLoop(0); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - t) / 3; }; cost(); let c = cost(); while (stage.pr > 1 && c > 17) { const was = stage.pr; stage.pr = Math.max(1, was - .3); stage.resize(); cost(); const n = cost(); if (n > c * .95) { stage.pr = was; stage.resize(); break; } c = n; } } // stop as soon as fewer pixels no longer buy speed
   let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; app.cur.update(dt); stage.frameLoop(dt); requestAnimationFrame(loop); }; app.step = dt => { app.cur.update(dt); stage.touch(); stage.frameLoop(dt); }; requestAnimationFrame(loop); await next(); $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 900);
 }
 main().catch(e => { console.error(e); $('#loadmsg').textContent = /webgl/i.test(e.message) ? 'This browser could not start WebGL 2.' : 'Something went wrong while building the car. Reload to try again.'; });

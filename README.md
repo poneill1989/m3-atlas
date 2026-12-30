@@ -4,7 +4,7 @@ An interactive 3D BMW M3 Competition Sedan with M xDrive (G80). Open it, explode
 
 **Live: https://poneill1989.github.io/m3-atlas/**
 
-![The car in exploded view](og.jpg)
+![The car in the showroom](og.jpg)
 
 | Module | What it does |
 |---|---|
@@ -27,7 +27,7 @@ python3 -m http.server 4173
 
 ## What is real and what is modelled
 
-Dimensions, gearing, tyre and brake sizes, weight, torque and drag coefficient come from BMW's published figures. The car is generated in code from those dimensions, so small details differ from the real one. Frontal area, tyre grip, brake thermal mass, the xDrive control map and the airflow are estimates or simplified models.
+Dimensions, gearing, tyre and brake sizes, weight, torque and drag coefficient come from BMW's published figures. The bodywork is generated in code: its surfaces, panel gaps and lamps were matched by hand to photographs of a 2021 G80 M3 Competition (so it has the pre-2025 headlights), and no downloaded 3D model is used. Small details still differ from the real car, and hidden parts such as the driveline are simplified. Frontal area, tyre grip, brake thermal mass, the xDrive control map and the airflow are estimates or simplified models.
 
 ## Credits
 

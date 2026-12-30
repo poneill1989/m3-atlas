@@ -8,16 +8,16 @@ const softMat = (i, tint = [1, 1, 1], soft = .18) => new THREE.ShaderMaterial({ 
 export function studioScene(kind) {
   const s = new THREE.Scene(), L = LOOKS[kind] || LOOKS.day, day = kind !== 'night';
   const dome = new THREE.Mesh(new THREE.SphereGeometry(30, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { k: { value: L.room }, d: { value: day ? 1 : 0 } }, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k,d;varying vec3 p;void main(){float h=p.y;
-    vec3 wall=mix(vec3(.17,.178,.187),vec3(.10,.106,.114),smoothstep(0.,.5,h));wall=mix(wall,vec3(.05,.053,.058),smoothstep(.5,1.,h));
-    vec3 fl=mix(vec3(.30,.31,.315),vec3(.10,.103,.107),smoothstep(-.02,-.6,h));vec3 c=mix(fl,wall,smoothstep(-.012,.012,h));gl_FragColor=vec4(c*k,1.);}` }));
+    vec3 wall=mix(vec3(.50,.515,.53),vec3(.20,.21,.225),smoothstep(0.,.30,h));wall=mix(wall,vec3(.09,.095,.105),smoothstep(.30,.8,h));
+    vec3 fl=mix(vec3(.36,.365,.37),vec3(.10,.103,.107),smoothstep(-.02,-.50,h));vec3 c=mix(fl,wall,smoothstep(-.018,.018,h));gl_FragColor=vec4(c*k,1.);}` }));
   s.add(dome);
   const add = (w, h, x, y, z, i, tint, soft) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), softMat(i, tint, soft)); m.position.set(x, y, z); m.lookAt(0, .6, 0); s.add(m); return m; };
   if (day) {
-    const t = add(11, 3.0, 0, 9, 0, 7.5, [1, .99, .97], .06); t.rotation.set(Math.PI / 2, 0, 0);
-    add(17, 1.7, 0, 6.2, 11, 6.5, [1, 1, 1], .10); add(17, 1.7, 0, 6.2, -11, 6.0, [.95, .98, 1], .10);
-    add(17, .28, 0, 1.9, 13, 3.4, [1, 1, 1], .2); add(17, .28, 0, 1.9, -13, 3.4, [1, 1, 1], .2);
-    add(3.2, 5.5, 13, 4.2, 6.5, 4.2, [1, .97, .93], .10); add(3.2, 5.5, -13, 4.2, -6.5, 4.2, [.93, .97, 1], .10);
-    add(3.2, 5.5, 13, 4.2, -6.5, 3.2, [.95, .98, 1], .10); add(3.2, 5.5, -13, 4.2, 6.5, 3.2, [1, .98, .95], .10);
+    const t = add(15, 5.4, -.5, 8.5, 0, 6.2, [1, .995, .98], .13); t.rotation.set(Math.PI / 2, 0, 0);               // overhead bank: broad, clean-edged light on hood, roof and deck
+    add(24, .95, 0, 4.7, 12.5, 6.0, [1, 1, 1], .26); add(24, .95, 0, 4.7, -12.5, 6.0, [.96, .985, 1], .26);         // long strips that run down the shoulder line
+    add(24, .30, 0, 2.0, 14, 2.0, [1, 1, 1], .35); add(24, .30, 0, 2.0, -14, 2.0, [1, 1, 1], .35);                 // low liners for the lower doors and sills
+    add(1.5, 6.0, 14, 4.4, 5.2, 5.0, [1, .985, .96], .22); add(1.5, 6.0, 14, 4.4, -5.2, 5.0, [.96, .98, 1], .22);   // uprights that model the nose and tail corners
+    add(1.5, 6.0, -14, 4.4, 5.2, 5.0, [1, .985, .96], .22); add(1.5, 6.0, -14, 4.4, -5.2, 5.0, [.96, .98, 1], .22);
   } else {
     const t = add(12, .55, 0, 8, 2.2, 26, [1, .98, .95], .3); t.rotation.set(Math.PI / 2, 0, 0); const u = add(12, .55, 0, 8, -2.2, 26, [.9, .95, 1], .3); u.rotation.set(Math.PI / 2, 0, 0);
     add(15, .5, 0, 3.4, 13, 10, [.85, .93, 1], .3); add(15, .5, 0, 3.4, -13, 10, [.85, .93, 1], .3);

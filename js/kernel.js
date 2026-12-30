@@ -43,6 +43,12 @@ export function poly(pts, r = 0) {
   };
   f.pts = pts; return f;
 }
+// signed distance to an open polyline: positive on its left-hand side
+export function side2(pts) {
+  const n = pts.length; return (x, y) => { let d = 1e9, s = 1; for (let i = 0; i < n - 1; i++) { const ax = pts[i][0], ay = pts[i][1], ex = pts[i + 1][0] - ax, ey = pts[i + 1][1] - ay, wx = x - ax, wy = y - ay; let t = (wx * ex + wy * ey) / (ex * ex + ey * ey); if (i > 0 || t > 0) t = Math.max(0, t); if (i < n - 2 || t < 1) t = Math.min(1, t); const dx = wx - ex * t, dy = wy - ey * t, l = dx * dx + dy * dy; if (l < d) { d = l; s = ex * wy - ey * wx >= 0 ? 1 : -1; } } return s * Math.sqrt(d); };
+}
+// distance to an open polyline
+export const seg2 = pts => (x, y) => { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) { const ax = pts[i][0], ay = pts[i][1], ex = pts[i + 1][0] - ax, ey = pts[i + 1][1] - ay, wx = x - ax, wy = y - ay, t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1e-12)), dx = wx - ex * t, dy = wy - ey * t; d = Math.min(d, dx * dx + dy * dy); } return Math.sqrt(d); };
 // smooth closed/open curve through points (Catmull-Rom) -> dense polygon
 export function spl(pts, per = 10, closed = true) {
   const n = pts.length, out = [], g = i => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
@@ -119,7 +125,11 @@ export class Grid {
     this.sx = sx; const nu = us.length, nv = vs.length; Object.assign(this, { us, vs, nu, nv, mu0, mu1, mv1 });
     const P = this.P = new Float32Array(nu * nv * 3), N = this.N = new Float32Array(nu * nv * 3);
     this.A = us.map(u => arc ? arc(u) : u); const o = [0, 0, 0];
-    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { fn(us[i], vs[j], o); P.set(o, (i * nv + j) * 3); }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { fn(us[i], vs[j], o); P[(i * nv + j) * 3] = o[0]; P[(i * nv + j) * 3 + 1] = o[1]; P[(i * nv + j) * 3 + 2] = o[2]; if (o[3] !== undefined) (this.AV ||= new Float32Array(nu * nv))[i * nv + j] = o[3]; }
+    this.flip = flip; this.normals();
+  }
+  normals() {
+    const { nu, nv, P, N, mu0, mu1, mv1, flip } = this;
     const s = flip ? -1 : 1, at = (i, j, c) => {
       let m = 1; if (i < 0) { i = mu0 ? 1 : 0; if (mu0) m = -1; } if (i >= nu) { i = mu1 ? nu - 2 : nu - 1; if (mu1) m = -1; }
       if (j < 0) j = 0; if (j >= nv) { j = mv1 ? nv - 2 : nv - 1; if (mv1) m = -1; }
@@ -131,7 +141,13 @@ export class Grid {
       let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1;
       N.set([s * x / l, s * y / l, s * z / l], (i * nv + j) * 3);
     }
-    this.flip = flip;
+    return this;
+  }
+  /** push the surface along its own normal by fn(point) and rebuild the normals */
+  displace(fn) {
+    const { nu, nv, P, N, A, AV, us, vs } = this, q = {};
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = (i * nv + j) * 3; q.x = P[k]; q.y = P[k + 1]; q.z = P[k + 2]; q.u = us[i]; q.v = vs[j]; q.a = AV ? AV[k / 3] : A[i]; q.ny = N[k + 1]; const h = fn(q); if (h) { P[k] += N[k] * h; P[k + 1] += N[k + 1] * h; P[k + 2] += N[k + 2] * h; } }
+    return this.normals();
   }
 }
 
@@ -139,34 +155,79 @@ export class Builder {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
   v(x, y, z, a, b, c, s = 0, t = 0) { this.p.push(x, y, z); this.n.push(a, b, c); this.t.push(s, t); return this.p.length / 3 - 1; }
   tri(a, b, c) { this.i.push(a, b, c); }
-  /** Trim `g` by `region` (positive = keep), add thickness around every cut edge. */
-  trim(g, region, { offset = 0, lift = null, flange = .012, border = [0, 0, 0, 0], round = 1, inner = 0 } = {}) {
-    const { nu, nv, P, N, A, us, vs, flip } = g, G = new Float32Array(nu * nv), q = {}; let any = false;
+  /** Trim `g` by `region` (positive = keep), add thickness around every cut edge. Cells touched by the outline are split K x K so edges and corners stay crisp. */
+  trim(g, region, { offset = 0, lift = null, flange = .012, border = [0, 0, 0, 0], round = 1, inner = 0, K = 4, bare = null } = {}) {
+    const { nu, nv, P, N, A, AV, us, vs, flip } = g, aAt = (i, j, s, t) => { if (!AV) return A[i] + (A[i + 1] - A[i]) * s; const k = i * nv + j; return (AV[k] * (1 - s) + AV[k + nv] * s) * (1 - t) + (AV[k + 1] * (1 - s) + AV[k + nv + 1] * s) * t; }, G = new Float32Array(nu * nv), q = {}; let any = false;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const k = i * nv + j; q.x = P[k * 3]; q.y = P[k * 3 + 1]; q.z = P[k * 3 + 2]; q.u = us[i]; q.v = vs[j]; q.a = A[i]; q.ny = N[k * 3 + 1];
+      const k = i * nv + j; q.x = P[k * 3]; q.y = P[k * 3 + 1]; q.z = P[k * 3 + 2]; q.u = us[i]; q.v = vs[j]; q.a = AV ? AV[k] : A[i]; q.ny = N[k * 3 + 1];
       let r = region(q); if (Math.abs(r) < 1e-6) r = 1e-6; G[k] = r; if (r > 0) any = true;
     }
     if (!any) return this;
-    const id = new Map(), rim = new Map(), segs = [];
-    const mk = (x, y, z, a, b, c, s, t) => {
-      const h = offset + (lift ? lift(x, y, z) : 0); return this.v(x + a * h, y + b * h, z + c * h, a, b, c, s, t);
+    const fv = (nv - 1) * K + 1, FN = ((nu - 1) * K + 1) * fv, ref = new Uint8Array((nu - 1) * (nv - 1)), id = new Map(), val = new Map(), segs = [], S = new Float64Array(6);
+    const samp = (fi, fj) => { // bilinear point inside a coarse cell; edges stay straight so neighbours never crack
+      const i = Math.min(nu - 2, (fi / K) | 0), j = Math.min(nv - 2, (fj / K) | 0), s = fi / K - i, t = fj / K - j, a = (i * nv + j) * 3, b = a + nv * 3, w0 = (1 - s) * (1 - t), w1 = s * (1 - t), w2 = (1 - s) * t, w3 = s * t;
+      for (let c = 0; c < 3; c++) { S[c] = P[a + c] * w0 + P[b + c] * w1 + P[a + 3 + c] * w2 + P[b + 3 + c] * w3; S[c + 3] = N[a + c] * w0 + N[b + c] * w1 + N[a + 3 + c] * w2 + N[b + 3 + c] * w3; }
+      S.i = i; S.j = j; S.s = s; S.t = t; return S;
     };
-    const vert = k => { let r = id.get(k); if (r === undefined) { const i = k * 3; r = mk(P[i], P[i + 1], P[i + 2], N[i], N[i + 1], N[i + 2], g.sx ? P[i] : A[(k / nv) | 0], P[i + 1] - P[i + 2]); id.set(k, r); } return r; };
-    const E = nu * nv, cut = (a, b) => {
-      const lo = Math.min(a, b), hi = Math.max(a, b), key = E + lo * 2 + (hi - lo === 1 ? 1 : 0); let r = id.get(key); if (r !== undefined) return r;
-      const t = G[lo] / (G[lo] - G[hi]), i = lo * 3, j = hi * 3, L = c => P[i + c] + (P[j + c] - P[i + c]) * t, M = c => N[i + c] + (N[j + c] - N[i + c]) * t;
-      const a1 = M(0), b1 = M(1), c1 = M(2), l = Math.hypot(a1, b1, c1) || 1;
-      r = mk(L(0), L(1), L(2), a1 / l, b1 / l, c1 / l, g.sx ? L(0) : A[(lo / nv) | 0], L(1) - L(2)); id.set(key, r); return r;
+    const reg = (fi, fj) => {
+      if (fi % K === 0 && fj % K === 0) return G[fi / K * nv + fj / K]; const k = fi * fv + fj; let r = val.get(k); if (r !== undefined) return r;
+      samp(fi, fj); const { i, j, s, t } = S; q.x = S[0]; q.y = S[1]; q.z = S[2]; q.ny = S[4]; q.u = us[i] + (us[i + 1] - us[i]) * s; q.v = vs[j] + (vs[j + 1] - vs[j]) * t; q.a = aAt(i, j, s, t);
+      r = region(q); if (Math.abs(r) < 1e-7) r = 1e-7; val.set(k, r); return r;
+    };
+    const put = (x, y, z, a, b, c, s) => { const l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l; const h = offset + (lift ? lift(x, y, z) : 0); return this.v(x + a * h, y + b * h, z + c * h, a, b, c, g.sx ? x : s, y - z); };
+    const vert = (fi, fj) => { const k = fi * fv + fj; let r = id.get(k); if (r === undefined) { samp(fi, fj); r = put(S[0], S[1], S[2], S[3], S[4], S[5], aAt(S.i, S.j, S.s, S.t)); id.set(k, r); } return r; };
+    const cut = (a, b) => {
+      let lo = a, hi = b; if (a[0] > b[0] || a[1] > b[1]) { lo = b; hi = a; } const key = FN + (lo[0] * fv + lo[1]) * 2 + (lo[0] === hi[0] ? 1 : 0); let r = id.get(key); if (r !== undefined) return r;
+      const g0 = reg(...lo), g1 = reg(...hi), t = g0 / (g0 - g1); samp(...lo); const p = [...S], s0 = aAt(S.i, S.j, S.s, S.t); samp(...hi); const m = c => p[c] + (S[c] - p[c]) * t;
+      r = put(m(0), m(1), m(2), m(3), m(4), m(5), s0); id.set(key, r); return r;
+    };
+    const fan = pg => { for (let k = 1; k < pg.length - 1; k++) flip ? this.tri(pg[0], pg[k + 1], pg[k]) : this.tri(pg[0], pg[k], pg[k + 1]); };
+    const eU = (nu - 1) * K, eV = (nv - 1) * K;
+    const march = (fi, fj, d) => {
+      const c = [[fi, fj], [fi + d, fj], [fi + d, fj + d], [fi, fj + d]], s = c.map(k => reg(k[0], k[1]) > 0), cnt = s[0] + s[1] + s[2] + s[3]; if (!cnt) return;
+      const pg = [], isCut = []; for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; if (s[e]) { pg.push(vert(...c[e])); isCut.push(0); } if (s[e] !== s[f]) { pg.push(cut(c[e], c[f])); isCut.push(s[e] ? 1 : 2); } }
+      fan(pg); if (cnt < 4) for (let k = 0; k < pg.length; k++) if (isCut[k] === 1) { const m = (k + 1) % pg.length; if (isCut[m] === 2) segs.push([pg[k], pg[m]]); }
+      const B = [[0, 1, border[2] && fj === 0], [1, 2, border[1] && fi + d === eU], [2, 3, border[3] && fj + d === eV], [3, 0, border[0] && fi === 0]];
+      for (const [e, f, on] of B) if (on) { const a = s[e] ? vert(...c[e]) : s[f] ? cut(c[e], c[f]) : -1, b = s[f] ? vert(...c[f]) : s[e] ? cut(c[e], c[f]) : -1; if (a >= 0 && b >= 0) segs.push([a, b]); }
     };
     for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) {
-      const c = [i * nv + j, (i + 1) * nv + j, (i + 1) * nv + j + 1, i * nv + j + 1], s = c.map(k => G[k] > 0), cnt = s[0] + s[1] + s[2] + s[3];
-      if (!cnt) continue;
-      const pg = [], isCut = [];
-      for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; if (s[e]) { pg.push(vert(c[e])); isCut.push(0); } if (s[e] !== s[f]) { pg.push(cut(c[e], c[f])); isCut.push(s[e] ? 1 : 2); } }
-      for (let k = 1; k < pg.length - 1; k++) flip ? this.tri(pg[0], pg[k + 1], pg[k]) : this.tri(pg[0], pg[k], pg[k + 1]);
-      if (cnt < 4) for (let k = 0; k < pg.length; k++) if (isCut[k] === 1) { const m = (k + 1) % pg.length; if (isCut[m] === 2) segs.push([pg[k], pg[m]]); }
-      const B = [[0, 1, border[2] && j === 0], [1, 2, border[1] && i === nu - 2], [2, 3, border[3] && j === nv - 2], [3, 0, border[0] && i === 0]];
-      for (const [e, f, on] of B) if (on) { const a = s[e] ? vert(c[e]) : s[f] ? cut(c[e], c[f]) : -1, b = s[f] ? vert(c[f]) : s[e] ? cut(c[e], c[f]) : -1; if (a >= 0 && b >= 0) segs.push([a, b]); }
+      const a = i * nv + j, b = a + nv, g0 = G[a], g1 = G[b], g2 = G[a + 1], g3 = G[b + 1], lo = Math.min(g0, g1, g2, g3), hi = Math.max(g0, g1, g2, g3); if (hi < -.03) continue;
+      const cs = Math.max(Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]), Math.hypot(P[a * 3] - P[a * 3 + 3], P[a * 3 + 1] - P[a * 3 + 4], P[a * 3 + 2] - P[a * 3 + 5]));
+      if ((lo < 0 && hi > 0) || (lo > 0 ? lo : -hi) < cs * .75) ref[i * (nv - 1) + j] = 1;
+    }
+    /* a cell that only sits near the outline, without being crossed by it, does not need the fine split */
+    const mv = nv - 1; for (let i = 0; i < nu - 1; i++) for (let j = 0; j < mv; j++) { if (!ref[i * mv + j]) continue; const s0 = G[i * nv + j] > 0; let same = true; for (let s = 0; same && s <= K; s++) for (let t = 0; t <= K; t++) if (reg(i * K + s, j * K + t) > 0 !== s0) { same = false; break; } if (same) ref[i * mv + j] = 0; }
+    const isRef = (i, j) => i >= 0 && j >= 0 && i < nu - 1 && j < nv - 1 && ref[i * (nv - 1) + j];
+    /* split each crossed cell only where the outline runs; `fk` lists every fine point in use so neighbouring pieces share it */
+    const fk = new Set(), fine = [], mark = (x, y, d) => { fk.add(x * fv + y); fk.add((x + d) * fv + y); fk.add(x * fv + y + d); fk.add((x + d) * fv + y + d); };
+    const divide = (x, y, d) => { const s0 = reg(x, y) > 0; let same = true; for (let s = 0; same && s <= d; s++) for (let t = 0; t <= d; t++) if (reg(x + s, y + t) > 0 !== s0) { same = false; break; } if (same) { if (s0) { mark(x, y, d); fine.push(x, y, d, 0); } } else if (d === 1) { mark(x, y, 1); fine.push(x, y, 1, 1); } else if (d % 2) { for (let s = 0; s < d; s++) for (let t = 0; t < d; t++) divide(x + s, y + t, 1); } else { const h = d / 2; divide(x, y, h); divide(x + h, y, h); divide(x, y + h, h); divide(x + h, y + h, h); } };
+    const edged = (i, j) => (border[2] && j === 0) || (border[3] && j === nv - 2) || (border[0] && i === 0) || (border[1] && i === nu - 2);
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < mv; j++) if (ref[i * mv + j]) { if (edged(i, j)) { for (let s = 0; s < K; s++) for (let t = 0; t < K; t++) { mark(i * K + s, j * K + t, 1); fine.push(i * K + s, j * K + t, 1, 1); } } else divide(i * K, j * K, K); }
+    const ringOf = (x, y, d) => { const r = [], P4 = [[x, y, 1, 0], [x + d, y, 0, 1], [x + d, y + d, -1, 0], [x, y + d, 0, -1]]; for (const [a, b, da, db] of P4) for (let k = 0; k < d; k++) if (k === 0 || fk.has((a + da * k) * fv + b + db * k)) r.push(vert(a + da * k, b + db * k)); return r; };
+    const web = (x, y, d, r) => { if (r.length === 4) { fan(r); return; } if (d % 2) { fan(r); return; } const m = vert(x + d / 2, y + d / 2); for (let k = 0; k < r.length; k++) { const n = (k + 1) % r.length; flip ? this.tri(m, r[n], r[k]) : this.tri(m, r[k], r[n]); } };
+    for (let k = 0; k < fine.length; k += 4) { const x = fine[k], y = fine[k + 1], d = fine[k + 2]; if (d === 1) march(x, y, 1); else web(x, y, d, ringOf(x, y, d)); }
+    /* merge runs of cells wherever a coarse fan reproduces the surface and its normals: same picture, far fewer triangles */
+    const plain = new Uint8Array((nu - 1) * mv), done = new Uint8Array((nu - 1) * mv), keep = new Uint8Array(nu * nv), blocks = [];
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < mv; j++) plain[i * mv + j] = !ref[i * mv + j] && G[i * nv + j] > 0 && !isRef(i, j - 1) && !isRef(i + 1, j) && !isRef(i, j + 1) && !isRef(i - 1, j) && !(border[2] && j === 0) && !(border[3] && j === nv - 2) && !(border[0] && i === 0) && !(border[1] && i === nu - 2) ? 1 : 0;
+    const flat = (i, j, d) => {
+      const h = d / 2, c = (i + h) * nv + j + h, k00 = i * nv + j, k10 = k00 + d * nv, k01 = k00 + d, k11 = k10 + d;
+      for (let x = 0; x <= d; x++) for (let y = 0; y <= d; y++) { const s = x / h - 1, t = y / h - 1, as = Math.abs(s), at = Math.abs(t), m = Math.max(as, at); if (m === 0) continue; let A1, B1, w; if (as >= at) { A1 = s > 0 ? k11 : k01; B1 = s > 0 ? k10 : k00; w = (m + t) / 2; } else { A1 = t > 0 ? k11 : k10; B1 = t > 0 ? k01 : k00; w = (m + s) / 2; }
+        const k = ((i + x) * nv + j + y) * 3; let dn = 0, dp = 0; for (let q = 0; q < 3; q++) { const e = N[c * 3 + q] * (1 - m) + N[A1 * 3 + q] * w + N[B1 * 3 + q] * (m - w) - N[k + q]; dn += e * e; dp += (P[c * 3 + q] * (1 - m) + P[A1 * 3 + q] * w + P[B1 * 3 + q] * (m - w) - P[k + q]) * N[k + q]; } if (dn > 2.5e-5 || Math.abs(dp) > 4e-5) return false; }
+      return true;
+    };
+    for (const d of [8, 4, 2]) for (let i = 0; i + d <= nu - 1; i += d) for (let j = 0; j + d <= mv; j += d) { let ok = true; for (let x = 0; ok && x < d; x++) for (let y = 0; y < d; y++) { const c = (i + x) * mv + j + y; if (!plain[c] || done[c]) { ok = false; break; } } if (!ok || !flat(i, j, d)) continue; for (let x = 0; x < d; x++) for (let y = 0; y < d; y++) done[(i + x) * mv + j + y] = 1; blocks.push(i, j, d); }
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < mv; j++) if (!done[i * mv + j]) { const k = i * nv + j; keep[k] = keep[k + 1] = keep[k + nv] = keep[k + nv + 1] = 1; }
+    for (let b = 0; b < blocks.length; b += 3) { const k = blocks[b] * nv + blocks[b + 1], d = blocks[b + 2]; keep[k] = keep[k + d] = keep[k + d * nv] = keep[k + d * nv + d] = 1; }
+    for (let b = 0; b < blocks.length; b += 3) { const i = blocks[b], j = blocks[b + 1], d = blocks[b + 2], ring = [], on = (x, y) => keep[x * nv + y] || x === 0 || y === 0 || x === nu - 1 || y === nv - 1;
+      for (let x = 0; x < d; x++) if (on(i + x, j)) ring.push(vert((i + x) * K, j * K)); for (let y = 0; y < d; y++) if (on(i + d, j + y)) ring.push(vert((i + d) * K, (j + y) * K)); for (let x = d; x > 0; x--) if (on(i + x, j + d)) ring.push(vert((i + x) * K, (j + d) * K)); for (let y = d; y > 0; y--) if (on(i, j + y)) ring.push(vert(i * K, (j + y) * K));
+      const m = vert((i + d / 2) * K, (j + d / 2) * K); for (let k = 0; k < ring.length; k++) { const n = (k + 1) % ring.length; flip ? this.tri(m, ring[n], ring[k]) : this.tri(m, ring[k], ring[n]); } }
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) {
+      if (done[i * mv + j]) continue;
+      if (isRef(i, j)) continue;
+      if (G[i * nv + j] <= 0) continue; const e = [isRef(i, j - 1), isRef(i + 1, j), isRef(i, j + 1), isRef(i - 1, j)];
+      if (!(e[0] || e[1] || e[2] || e[3])) { march(i * K, j * K, K); continue; }
+      const c = [[0, 0], [K, 0], [K, K], [0, K]]; web(i * K, j * K, K, ringOf(i * K, j * K, K));
+      const B = [border[2] && j === 0, border[1] && i === nu - 2, border[3] && j === nv - 2, border[0] && i === 0]; for (let k = 0; k < 4; k++) if (B[k]) { const [x, y] = c[k], [x1, y1] = c[(k + 1) % 4]; segs.push([vert(i * K + x, j * K + y), vert(i * K + x1, j * K + y1)]); }
     }
     if (flange > 0) {
       const p = this.p, n = this.n, T = new Map();
@@ -179,7 +240,7 @@ export class Builder {
       const ring = (v, depth, blend) => {
         const t = T.get(v), l = Math.hypot(...t) || 1, i = v * 3; let a = t[0] / l + n[i] * blend, b = t[1] / l + n[i + 1] * blend, c = t[2] / l + n[i + 2] * blend; const m = Math.hypot(a, b, c);
         const y = inner * depth / flange;
-        return this.v(p[i] - n[i] * depth - t[0] / l * y, p[i + 1] - n[i + 1] * depth - t[1] / l * y, p[i + 2] - n[i + 2] * depth - t[2] / l * y, a / m, b / m, c / m, this.t[v * 2], this.t[v * 2 + 1]);
+        return this.v(p[i] - n[i] * depth - t[0] / l * y, p[i + 1] - n[i + 1] * depth - t[1] / l * y, p[i + 2] - n[i + 2] * depth - t[2] / l * y, a / m, b / m, c / m, this.t[v * 2] + (depth > 0 && !(bare && bare(p[i], p[i + 1], Math.abs(p[i + 2]))) ? 40 : 0), this.t[v * 2 + 1]); // +40 marks the inside of a gap for the paint shader
       };
       const R = [new Map(), new Map(), new Map()], dep = [0, Math.min(.0022, flange * .4), flange], bl = [round, .15, 0];
       const get = (r, v) => { let k = R[r].get(v); if (k === undefined) { k = ring(v, dep[r], bl[r]); R[r].set(v, k); } return k; };
