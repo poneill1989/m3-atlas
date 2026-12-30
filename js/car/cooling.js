@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TAU, lerp, sstep, range, merge, at, rpoly } from '../kernel.js';
 import { sheet } from './front.js';
 import { buildDME } from './dme.js';
+import * as S58 from './s58.js';
 import { detail, cyl, cylX, cylZ, lathe, latheX, latheZ, torus, ext, rb, slab, route, along, seat, on, pipe, hexb, band, ring, quick, neck, clip, bush, core, channel, tank, strap, plug, tee, epump } from './plumbing.js';
 
 const D2 = Math.PI / 180, TANKD = [0, -.80, -.60], tr = (g, M) => g.clone().applyMatrix4(M);
@@ -12,7 +13,7 @@ const D2 = Math.PI / 180, TANKD = [0, -.80, -.60], tr = (g, M) => g.clone().appl
 export const PACK = {
   rad: { x: 1.996, y: .476, w: .606, rows: 44, p: .0090, D: .034 }, lt: { x: 2.042, y: .524, w: .606, rows: 40, p: .0074, D: .020 },
   fan: { x: 1.934, y: .476, R: .186 }, trans: { x: 2.053, y: .3175, w: .476, rows: 8, p: .0098, D: .030 }, oil: { x: 2.004, y: .2075, w: .500, rows: 16, p: .0096, D: .026, tilt: .06 },
-  aux: { x: 1.970, y: .316, z: .518, yaw: 26 * D2, w: .164, rows: 19, p: .0085, D: .040 }, tankE: { x: 1.545, y: .716, z: -.320, r: .080 }, tankC: { x: 1.600, y: .714, z: .302, r: .052 },
+  aux: { x: 1.970, y: .316, z: .518, yaw: 26 * D2, w: .164, rows: 19, p: .0085, D: .040 }, tankE: { x: 1.545, y: .736, z: -.334, r: .080 }, tankC: { x: 1.600, y: .714, z: .302, r: .052 },
 };
 /** matrix that puts an outer radiator behind its intake: s = +1 right, -1 left. Local +x faces the air. */
 export const auxM = s => new THREE.Matrix4().makeRotationY(-s * PACK.aux.yaw).setPosition(PACK.aux.x, PACK.aux.y, s * PACK.aux.z);
@@ -144,14 +145,14 @@ function tanks({ add, n, low }) {
 const seatM = (p, d, up = [0, 1, 0]) => { const X = new THREE.Vector3(...d).normalize(), Z = new THREE.Vector3().crossVectors(X, new THREE.Vector3(...up)).normalize(), Y = new THREE.Vector3().crossVectors(Z, X); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(...p); };
 export const PUMPS = {
   'pump-charge': { p: [1.722, .352, -.330], d: [1, 0, 0], r: .0300, l: .058, o: { ri: .0118, ro: .0118, li: .024, lo: .024, roll: 1.02, fins: 24 } },
-  'pump-turbo': { p: [1.758, .312, .256], d: [0, 0, -1], up: [0, 1, 0], r: .0215, l: .040, o: { ri: .0086, ro: .0080, li: .020, lo: .020, roll: -1.35, fins: 18 } },
+  'pump-turbo': { p: [1.758, .372, .256], d: [0, 0, -1], up: [0, 1, 0], r: .0215, l: .040, o: { ri: .0086, ro: .0080, li: .020, lo: .020, roll: -1.35, fins: 18 } },
   'pump-heater': { p: [1.052, .398, -.332], d: [1, 0, 0], r: .0200, l: .036, o: { ri: .0092, ro: .0092, li: .020, lo: .020, roll: 2.4, fins: 0 } },
 };
 for (const k in PUMPS) { const P = PUMPS[k]; P.M = seatM(P.p, P.d, P.up); P.g = epump(P.r, P.l, { ...P.o, seg: 42 }); P.in = new THREE.Vector3(...P.g.inlet).applyMatrix4(P.M).toArray(); P.out = new THREE.Vector3(...P.g.outlet.p).applyMatrix4(P.M).toArray(); P.dir = new THREE.Vector3(...P.g.outlet.d).transformDirection(P.M).toArray(); }
 const off = (p, d, k) => p.map((v, i) => v + d[i] * k);
 
 /* thermostat: where its necks end and which way they point */
-export const TH = { c: [1.727, .4840, .150], hot: [1, 0, 0], cold: [.30, -.45, .84] };
+export const TH = { c: [1.727, .5440, .150], hot: [1, 0, 0], cold: [.30, -.45, .84] };
 TH.hotP = off(TH.c, TH.hot, .052); { const l = Math.hypot(...TH.cold); TH.cold = TH.cold.map(v => v / l); } TH.coldP = off(TH.c, TH.cold, .050);
 
 function pumps({ add, n, low }) {
@@ -190,34 +191,34 @@ export const TO = [PACK.tankE.x, PACK.tankE.y - PACK.tankE.r * .80, PACK.tankE.z
 const AY = PACK.aux.w / 2 + .015, A = (s, y) => auxP(s, -.044, y, -s * .046), Ad = s => { const v = new THREE.Vector3(-1, 0, 0).transformDirection(auxM(s)).toArray(); return v; };
 const PC = PUMPS['pump-charge'], PT = PUMPS['pump-turbo'], PH = PUMPS['pump-heater'];
 /* ends on the engine, read off s58.js: change these if the engine moves */
-export const PORT = { coolIn: [1.097, .457, -.237], coolOut: [1.097, .509, -.293], coolDir: [-1, 0, 0], turbo: [[1.544, .417], [1.271, .417]], turboZ: .196 };
+export const PORT = { coolIn: [1.097, .517, -.237], coolOut: [1.097, .569, -.293], coolDir: [-1, 0, 0], turbo: [[1.544, .477], [1.271, .477]], turboZ: .196 };
 const line = (part, r, pts, o = {}) => { const c = route(pts, o.R || .032, 1); return { part, r, pts0: pts, c, ...o }; };
 export const lineAt = (L, s) => along(L.c, s).p;
 const E = 'hoses-engine', X = 'hoses-charge', T = 'hoses-turbo', H = 'hoses-heater';
 export const LINES = {
   /* hot circuit */
-  hot: line(E, .0190, [TH.hotP.map((v, i) => i ? v : v - .024), [1.803, .4840, .150], [1.806, .4900, -.215], [1.850, .628, -.325], [1.944, .628, -.325]], { R: .050, a: 'band', b: 'quick' }),
-  cold: line(E, .0190, [[1.944, .330, -.325], [1.866, .330, -.325], [1.814, .330, -.225], [1.812, .330, .110], [1.800, .372, .235], off(TH.coldP, TH.cold, .030), off(TH.coldP, TH.cold, -.024)], { R: .048, a: 'quick', b: 'band' }),
+  hot: line(E, .0190, [TH.hotP.map((v, i) => i ? v : v - .024), [1.814, .5440, .150], [1.828, .5450, -.215], [1.862, .628, -.325], [1.944, .628, -.325]], { R: .050, a: 'band', b: 'quick' }),
+  cold: line(E, .0190, [[1.944, .330, -.325], [1.866, .330, -.325], [1.826, .330, -.225], [1.826, .330, .110], [1.800, .420, .235], off(TH.coldP, TH.cold, .030), off(TH.coldP, TH.cold, -.024)], { R: .048, a: 'quick', b: 'band' }),
   auxHot: line(E, .0108, [[1.956, .530, -.325], [1.916, .530, -.325], [1.900, .470, -.400], off(A(-1, AY), Ad(-1), .040), off(A(-1, AY), Ad(-1), .002)], { a: 'quick', b: 'quick', R: .026 }),
   auxCold: line(E, .0108, [off(A(-1, -AY), Ad(-1), .002), off(A(-1, -AY), Ad(-1), .044), [1.892, .290, -.402], [1.902, .415, -.336], [1.956, .415, -.325]], { a: 'quick', b: 'quick', R: .026 }),
-  tankDown: line(E, .0120, [off(TO, TANKD, .012), off(TO, TANKD, .060), [1.560, .534, -.396], [1.640, .476, -.396], [1.836, .444, -.384], [1.884, .346, -.328]], { a: 'band', b: 'none', R: .050 }),
-  vent: line(E, .0050, [[1.962, .668, -.325], [1.905, .678, -.322], [1.700, .690, -.318], [1.660, .776, -.308], [1.6135, .7700, -.308]], { a: 'ring', b: 'ring', R: .022, mat: 'k_rubber' }),
+  tankDown: line(E, .0120, [off(TO, TANKD, .012), off(TO, TANKD, .060), [1.560, .534, -.404], [1.640, .476, -.420], [1.836, .444, -.384], [1.884, .346, -.328]], { a: 'band', b: 'none', R: .050 }),
+  vent: line(E, .0050, [[1.962, .668, -.325], [1.905, .678, -.322], [1.700, .706, -.330], [1.660, .796, -.322], [1.6135, .7900, -.322]], { a: 'ring', b: 'ring', R: .022, mat: 'k_rubber' }),
   /* charge-air circuit */
   ltCold: line(X, .0130, [[2.042, .418, .345], [2.042, .418, .394], [1.965, .414, .394], [1.892, .392, .384], [1.866, .290, .300], [1.864, .286, -.215], [1.820, .290, -.318], [1.795, PC.in[1], PC.in[2]], off(PC.in, PC.d, -.012)], { a: 'quick', b: 'band', R: .042 }),
-  ltFeed: line(X, .0130, [off(PC.out, PC.dir, -.012), off(PC.out, PC.dir, .034), [1.660, .458, -.338], [1.150, .458, -.328], [1.064, .457, -.312], off(PORT.coolIn, PORT.coolDir, .032), off(PORT.coolIn, PORT.coolDir, .004)], { a: 'band', b: 'quick', R: .042 }),
-  ltHot: line(X, .0130, [off(PORT.coolOut, PORT.coolDir, .004), off(PORT.coolOut, PORT.coolDir, .036), [1.066, .516, -.342], [1.160, .524, -.343], [1.690, .530, -.342], [1.762, .600, -.322], [1.800, .688, -.262], [1.868, .691, -.190], [1.868, .691, .290], [1.905, .646, .384], [1.965, .640, .394], [2.042, .640, .394], [2.042, .640, .345]], { a: 'quick', b: 'quick', R: .052 }),
+  ltFeed: line(X, .0130, [off(PC.out, PC.dir, -.012), off(PC.out, PC.dir, .034), [1.660, .518, -.338], [1.150, .518, -.328], [1.064, .517, -.312], off(PORT.coolIn, PORT.coolDir, .032), off(PORT.coolIn, PORT.coolDir, .004)], { a: 'band', b: 'quick', R: .042 }),
+  ltHot: line(X, .0130, [off(PORT.coolOut, PORT.coolDir, .004), off(PORT.coolOut, PORT.coolDir, .036), [1.066, .576, -.342], [1.160, .584, -.343], [1.690, .590, -.342], [1.762, .632, -.322], [1.800, .688, -.262], [1.868, .691, -.190], [1.868, .691, .290], [1.905, .646, .384], [1.965, .640, .394], [2.042, .640, .394], [2.042, .640, .345]], { a: 'quick', b: 'quick', R: .052 }),
   outHot: line(X, .0108, [[1.944, .640, .394], [1.922, .560, .420], off(A(1, AY), Ad(1), .040), off(A(1, AY), Ad(1), .002)], { a: 'none', b: 'quick', R: .026 }),
   outCold: line(X, .0108, [off(A(1, -AY), Ad(1), .002), off(A(1, -AY), Ad(1), .044), [1.900, .270, .410], [1.905, .398, .386]], { a: 'quick', b: 'none', R: .026 }),
-  tankLT: line(X, .0106, [[1.604, .642, .296], [1.604, .598, .296], [1.690, .585, .300], [1.800, .500, .360], [1.905, .400, .388]], { a: 'band', b: 'none', R: .055 }),
+  tankLT: line(X, .0106, [[1.604, .642, .296], [1.604, .628, .297], [1.655, .625, .262], [1.740, .580, .262], [1.830, .480, .340], [1.905, .400, .388]], { a: 'band', b: 'none', R: .055 }),
   ventLT: line(X, .0050, [[1.650, .7450, .302], [1.690, .748, .300], [1.730, .702, .270], [1.868, .691, .210]], { a: 'ring', b: 'none', R: .018, mat: 'k_rubber' }),
   /* turbo circuit */
-  tcIn: line(T, .0098, [[1.694, .372, .163], [1.728, .338, .170], [1.758, .312, .186], off(PT.in, PT.d, -.010)], { a: 'ring', b: 'ring', R: .020 }),
-  tcFeed: line(T, .0088, [off(PT.out, PT.dir, -.010), off(PT.out, PT.dir, .024), [1.700, .402, .190], [1.640, .402, .172], [1.300, .402, .160], [1.271, .402, .162], [1.271, .4075, .200]], { a: 'ring', b: 'none', R: .020, metal: [.13, 9] }),
-  tcFeed1: line(T, .0070, [[1.544, .402, .169], [1.544, .4075, .200]], { a: 'none', b: 'none', metal: [0, 9] }),
-  tcBack: line(T, .0088, [[1.271, .4265, .200], [1.271, .434, .162], [1.300, .434, .160], [1.684, .434, .176], [1.722, .405, .178], [1.734, .331, .171]], { a: 'none', b: 'none', R: .020, metal: [0, .47] }),
-  tcBack1: line(T, .0070, [[1.544, .4265, .200], [1.544, .434, .169]], { a: 'none', b: 'none', metal: [0, 9] }),
+  tcIn: line(T, .0098, [[1.694, .432, .163], [1.728, .398, .170], [1.758, .372, .186], off(PT.in, PT.d, -.010)], { a: 'ring', b: 'ring', R: .020 }),
+  tcFeed: line(T, .0088, [off(PT.out, PT.dir, -.010), off(PT.out, PT.dir, .024), [1.712, .424, .214], [1.644, .424, .212], [1.584, .462, .1702], [1.500, .462, .1692], [1.300, .462, .163], [1.271, .462, .163], [1.271, .4675, .200]], { a: 'ring', b: 'none', R: .020, metal: [.13, 9] }),
+  tcFeed1: line(T, .0070, [[1.544, .462, .169], [1.544, .4675, .200]], { a: 'none', b: 'none', metal: [0, 9] }),
+  tcBack: line(T, .0088, [[1.271, .4865, .200], [1.271, .494, .162], [1.300, .494, .160], [1.588, .494, .172], [1.634, .494, .186], [1.690, .494, .192], [1.722, .465, .188], [1.734, .391, .171]], { a: 'none', b: 'none', R: .020, metal: [0, .47] }),
+  tcBack1: line(T, .0070, [[1.544, .4865, .200], [1.544, .494, .169]], { a: 'none', b: 'none', metal: [0, 9] }),
   /* cabin heater */
-  heatFeed: line(H, .0102, [[1.806, .494, -.190], [1.776, .462, -.300], [1.716, .412, -.390], [1.180, .408, -.388], [1.120, PH.in[1], PH.in[2]], off(PH.in, PH.d, -.010)], { a: 'none', b: 'ring', R: .045 }),
+  heatFeed: line(H, .0102, [[1.824, .5447, -.104], [1.829, .490, -.150], [1.810, .420, -.330], [1.730, .408, -.388], [1.180, .408, -.388], [1.120, PH.in[1], PH.in[2]], off(PH.in, PH.d, -.010)], { a: 'none', b: 'ring', R: .045 }),
   heatIn: line(H, .0102, [off(PH.out, PH.dir, -.010), off(PH.out, PH.dir, .022), [.960, .400, -.300], [.905, .440, -.250], [.875, .600, -.150], off(heatP(.034), [.98, .16, 0], .030), heatP(.034)], { a: 'ring', b: 'none', R: .036, metal: [.10, 9] }),
   heatBack: line(H, .0102, [heatP(-.034), off(heatP(-.034), [.98, .16, 0], .026), [.890, .420, -.225], [.960, .372, -.290], [1.120, .378, -.380], [1.180, .378, -.388], [1.790, .378, -.388], [1.842, .338, -.290]], { a: 'none', b: 'none', R: .045, metal: [0, .34] }),
 };
@@ -235,7 +236,7 @@ function hoses({ add, n, low }) {
       else if (e === 'quick') { const a = along(c, q(.001)), l = r > .015 ? .036 : .029, Q = quick(r, l, n(28)), t = s ? a.t.clone().negate() : a.t, o = t.clone().multiplyScalar(l * .83).toArray(), k = t.clone().negate(); put(P, 'k_polyg', seat(Q.body, a.p, k).translate(...o)); put(P, 'k_steel', seat(Q.wire, a.p, k).translate(...o)); } }
   }
   /* moulded branches where one line joins another */
-  for (const [host, guest, end] of JOINS) { const h = C[host], g = C[guest], e = along(g, end ? g.len : 0), a = along(g, end ? g.len - .03 : .03); let s = 0, bd = 9; for (let t = 0; t <= h.len; t += .002) { const d = along(h, t).p.distanceTo(e.p); if (d < bd) { bd = d; s = t; } } const t = tee(h, s, LINES[host].r * 1.03, a.p.clone().sub(along(h, s).p).toArray(), LINES[guest].r * 1.02, .012); put(LINES[guest].part, LINES[guest].metal && !LINES[host].metal?.[0] ? 'k_tube' : 'k_polyg', t.g); }
+  for (const [host, guest, end] of JOINS) { const h = C[host], g = C[guest], e = along(g, end ? g.len : 0), a = along(g, end ? g.len - .03 : .03); let s = 0, bd = 9; for (let t = 0; t <= h.len; t += .002) { const d = along(h, t).p.distanceTo(e.p); if (d < bd) { bd = d; s = t; } } const t = tee(h, s, LINES[host].r * 1.03, a.p.clone().sub(along(h, s).p).toArray(), LINES[guest].r * 1.02, .012); put(LINES[guest].part, LINES[guest].metal && !(LINES[host].metal?.[0] > s) ? 'k_tube' : 'k_polyg', t.g); }
   /* holders: a ring round each line and a web between neighbours */
   for (const [part, names, x, foot] of HOLD) { const w = .0085, mat = 'k_polyg', Q = names.map(k => { const c = C[k]; let s = 0, bd = 9; for (let i = 0; i < c.S.length - 1; i++) { const a = c.P[i].x, b = c.P[i + 1].x; if ((a - x) * (b - x) <= 0 && Math.abs(a - b) > .004) { s = c.S[i] + (c.S[i + 1] - c.S[i]) * (x - a) / (b - a); bd = 0; } } return bd ? null : { ...along(c, s), r: LINES[k].r * (LINES[k].metal ? .86 : 1) }; }).filter(Boolean);
     Q.forEach((q, i) => { put(part, mat, seat(latheX([[q.r, -w / 2], [q.r + .0026, -w / 2], [q.r + .0026, w / 2], [q.r, w / 2], [q.r, -w / 2]], n(24)), q.p, q.t)); const nx = Q[i + 1]; if (nx) { const d = nx.p.clone().sub(q.p), l = d.length() - q.r - nx.r - .003, m = q.p.clone().add(d.clone().normalize().multiplyScalar(q.r + .0015 + l / 2)); if (l > .001) put(part, mat, merge([rb(l, .0030, w * .9, .0008), rb(l, .0085, .0024, .0008)]).applyMatrix4(seatM(m.toArray(), d.toArray(), q.t.toArray()))); } });
@@ -248,16 +249,29 @@ const HOLD = [['hoses-charge', ['ltHot', 'ltFeed'], 1.600, null], ['hoses-charge
   ['lines-trans', ['transA', 'transB'], 1.660, [0, -.026, -.010]], ['lines-trans', ['transA', 'transB'], 1.250, [0, -.026, -.010]], ['lines-oil', ['oilL', 'oilR'], 1.760, null]];
 
 /* ================= oil side: thermostat blocks ================= */
-export const OT = { c: [1.640, .418, -.224] }, TT = { c: [1.055, .312, -.215] };
+/* The filter module of s58.js says where the oil leaves the engine; without it the block sits at the front corner. */
+const FM = S58.FILTER, FP = FM && [[FM.x + .0423, FM.y - .0265, FM.z - .0830], [FM.x + .0709, FM.y - .0005, FM.z - .0830]];
+export const OT = { c: FM ? [FM.x + .0566, FM.y - .0135, FM.z - .0930] : [1.640, .418, -.224], core: FM && [FM.x + .0560, FM.y - .0140, FM.z - .0240] }, TT = { c: [1.055, .372, -.215] };
+/** the oil filter: which part it belongs to and a point on it */
+export const FILT = FM ? { id: 'oil-filter', p: [FM.x, FM.y + FM.dir[1] * FM.len, FM.z + FM.dir[2] * FM.len] } : { id: 'oil-pump', p: [1.632, .392, -.165] };
 function oilBlocks({ add, n, low }) {
-  { const c = OT.c, g = [at(rb(.052, .056, .036, .006), 0, 0, 0), at(rb(.060, .040, .012, .003), 0, .004, .020), at(latheX([[0, .044], [.0100, .044], [.0118, .041], [.0118, .026], [.0140, .025], [.0140, .020]], n(30)), 0, .012, -.002, 0, 0, 0)]; for (const x of [-.022, .022]) g.push(at(cylX(.0075, .010, n(18)), x, .019, .012, 0, Math.PI / 2, 0)); for (const y of [-.016, -.004, .008]) g.push(at(rb(.046, .0024, .0060, .0005), 0, y, -.0190)); for (const x of [-.013, .013]) g.push(at(cyl(.0115, .016, n(24)), x, -.032, -.002), at(cyl(.0095, .022, n(24)), x, -.036, -.002));
+  if (FM) { /* connector block bolted over the two ports of the filter module, wax element inside the module's own bore */
+    const c = OT.c, t = Math.atan2(FP[1][1] - FP[0][1], FP[1][0] - FP[0][0]), L = Math.hypot(FP[1][1] - FP[0][1], FP[1][0] - FP[0][0]), g = [at(rb(L + .030, .0300, .0150, .005), 0, 0, 0), at(rb(L + .012, .0130, .0050, .002), 0, 0, -.0090)]; for (const s of [1, -1]) g.push(at(cylZ(.0128, .0060, n(28)), s * L / 2, 0, -.0095), at(cylZ(.0062, .0190, n(18)), 0, s * .0185, .0010), at(rb(.0100, .0110, .0120, .002), 0, s * .0130, .0005));
+    add('oil-thermostat', 'k_cast', at(at(merge(g), 0, 0, 0, 0, 0, t), ...c)); add('oil-thermostat', 'k_steel', at(at(merge([1, -1].map(s => at(hexb(.0046, .0050, n(16)), 0, s * .0185, -.0085, 0, Math.PI / 2, 0))), 0, 0, 0, 0, 0, t), ...c));
+    add('oil-thermostat', 'k_wax', at(latheX([[0, .0200], [.0042, .0200], [.0042, .0120], [.0074, .0110], [.0074, -.0080], [.0032, -.0090], [.0032, -.0200], [0, -.0200]], n(28)), ...OT.core));
+  } else { const c = OT.c, g = [at(rb(.052, .056, .036, .006), 0, 0, 0), at(rb(.060, .040, .012, .003), 0, .004, .020), at(latheX([[0, .044], [.0100, .044], [.0118, .041], [.0118, .026], [.0140, .025], [.0140, .020]], n(30)), 0, .012, -.002, 0, 0, 0)]; for (const x of [-.022, .022]) g.push(at(cylX(.0075, .010, n(18)), x, .019, .012, 0, Math.PI / 2, 0)); for (const y of [-.016, -.004, .008]) g.push(at(rb(.046, .0024, .0060, .0005), 0, y, -.0190)); for (const x of [-.013, .013]) g.push(at(cyl(.0115, .016, n(24)), x, -.032, -.002), at(cyl(.0095, .022, n(24)), x, -.036, -.002));
     add('oil-thermostat', 'k_cast', at(merge(g), ...c)); add('oil-thermostat', 'k_steel', at(merge([at(hexb(.0090, .005, n(18)), .043, .012, -.002), ...[-.022, .022].map(x => at(hexb(.0042, .005, n(14)), x, .019, .004, 0, Math.PI / 2, 0))]), ...c));
     const cut = []; cut.push(at(latheX([[0, .018], [.0040, .018], [.0040, .010], [.0068, .009], [.0068, -.008], [.0030, -.009], [.0030, -.020], [0, -.020]], n(24)), c[0], c[1] + .012, c[2] - .002)); add('oil-thermostat', 'k_wax', merge(cut)); }
   { const c = TT.c, g = [at(rb(.052, .044, .030, .005), 0, 0, 0), at(latheX([[0, .038], [.0095, .038], [.0112, .035], [.0112, .024]], n(28)), 0, .008, 0, 0, Math.PI, 0)]; for (const y of [.009, -.009]) g.push(at(cylX(.0095, .012, n(22)), .030, y, -.001)); for (const x of [-.016, .016]) g.push(at(rb(.012, .062, .010, .002), x, 0, .012)); const st = [.009, -.009].map(y => seat(latheX([[.0100, 0], [.0100, .010], [.0070, .011], [.0070, .062], [.0098, .063], [.0098, .072]], n(20)), [-.012 + y * .6, y, .012], [0, 0, 1])); add('trans-thermostat', 'k_tube', at(merge(st), ...c)); for (const z of [-.0155]) for (const y of range(-.014, .0141, .007)) g.push(at(rb(.044, .0022, .0030, .0005), 0, y, z)); add('trans-thermostat', 'k_cast', at(merge(g), ...c)); add('trans-thermostat', 'k_steel', at(merge([...[-.016, .016].flatMap(x => [.026, -.026].map(y => at(hexb(.0038, .004, n(12)), x, y, .006, 0, Math.PI / 2, 0))), at(hexb(.0080, .0045, n(16)), -.037, .008, 0, 0, Math.PI, 0)]), ...c)); }
 }
 Object.assign(LINES, {
-  oilL: line('lines-oil', .0088, [[1.9235, .243, -.262], [1.9235, .2595, -.262, .012], [1.880, .2595, -.258], [1.780, .2600, -.248], [1.650, .2640, -.248], [1.627, .296, -.238], [1.627, .388, -.226]], { a: 'nut', b: 'nut', R: .026, metal: [.17, -.055] }),
-  oilR: line('lines-oil', .0088, [[1.9235, .243, .262], [1.9235, .2595, .262, .012], [1.892, .2595, .235], [1.888, .2595, -.150], [1.780, .2600, -.224], [1.680, .2640, -.224], [1.653, .300, -.226], [1.653, .388, -.226]], { a: 'nut', b: 'nut', R: .026, metal: [.17, -.055] }),
-  transA: line('lines-trans', .0074, [[2.058, .3355, -.280], [2.058, .3355, -.306], [2.056, .2500, -.308], [1.940, .2480, -.306], [1.850, .2460, -.292], [1.800, .2500, -.286], [1.735, .3260, -.266], [1.180, .3260, -.258], [1.120, .3210, -.217], [1.086, .3210, -.216]], { a: 'nut', b: 'nut', R: .030, metal: [.17, -.075] }),
-  transB: line('lines-trans', .0074, [[2.044, .2995, -.280], [2.044, .2995, -.288], [2.040, .2480, -.286], [1.930, .2450, -.284], [1.850, .2420, -.272], [1.790, .2450, -.269], [1.725, .3090, -.264], [1.180, .3090, -.258], [1.120, .3030, -.217], [1.086, .3030, -.216]], { a: 'nut', b: 'nut', R: .030, metal: [.17, -.075] }),
+  ...(FM ? {
+    oilL: line('lines-oil', .0088, [[1.9235, .243, -.262], [1.9235, .2595, -.262, .012], [1.880, .2595, -.258], [1.780, .2620, -.251], [1.706, .2910, -.270], [1.365, .2910, -.270], [1.332, .2920, -.238], [FP[1][0], .3080, -.238], [FP[1][0], FP[1][1], -.238], [FP[1][0], FP[1][1], FP[1][2] - .0225]], { a: 'nut', b: 'nut', R: .020, metal: [.17, -.055] }),
+    oilR: line('lines-oil', .0088, [[1.9235, .243, .262], [1.9235, .2595, .262, .012], [1.892, .2595, .235], [1.888, .2595, -.150], [1.780, .2580, -.212], [1.690, .2690, -.262], [1.345, .2690, -.262], [1.305, .2720, -.236], [FP[0][0], .2900, -.236], [FP[0][0], FP[0][1], -.236], [FP[0][0], FP[0][1], FP[0][2] - .0225]], { a: 'nut', b: 'nut', R: .020, metal: [.17, -.055] }),
+  } : {
+    oilL: line('lines-oil', .0088, [[1.9235, .243, -.262], [1.9235, .2595, -.262, .012], [1.880, .2595, -.258], [1.780, .2600, -.248], [1.650, .2640, -.248], [1.627, .296, -.238], [1.627, .388, -.226]], { a: 'nut', b: 'nut', R: .026, metal: [.17, -.055] }),
+    oilR: line('lines-oil', .0088, [[1.9235, .243, .262], [1.9235, .2595, .262, .012], [1.892, .2595, .235], [1.888, .2595, -.150], [1.780, .2600, -.224], [1.680, .2640, -.224], [1.653, .300, -.226], [1.653, .388, -.226]], { a: 'nut', b: 'nut', R: .026, metal: [.17, -.055] }),
+  }),
+  transA: line('lines-trans', .0074, [[2.058, .3355, -.280], [2.058, .3355, -.306], [2.056, .2500, -.308], [1.940, .2480, -.306], [1.850, .2460, -.292], [1.800, .2500, -.286], [1.735, .3260, -.266], [1.180, .3310, -.258], [1.120, .3810, -.217], [1.086, .3810, -.216]], { a: 'nut', b: 'nut', R: .030, metal: [.17, -.075] }),
+  transB: line('lines-trans', .0074, [[2.044, .2995, -.280], [2.044, .2995, -.288], [2.040, .2480, -.286], [1.930, .2450, -.284], [1.850, .2420, -.272], [1.790, .2450, -.269], [1.725, .3090, -.264], [1.180, .3140, -.258], [1.120, .3630, -.217], [1.086, .3630, -.216]], { a: 'nut', b: 'nut', R: .030, metal: [.17, -.075] }),
 });

@@ -3,14 +3,15 @@ import { h, slider, seg, big } from '../ui.js';
 import { split, SURF, LBFT } from '../sim.js';
 import { Flow } from '../fx.js';
 import { FD, RD, WHEELS } from '../car/mech.js';
+import { ENG } from '../car/s58kin.js';
 import { clamp } from '../kernel.js';
 const BL = '#3b9be6', RD_ = '#ee3340';
 export class XDrive {
   id = 'xdrive'; label = 'xDrive'; look = 'night';
   constructor(app) { this.app = app; this.s = { mode: '4wd', throttle: .6, lat: .35, surf: 'dry', mtc: 5 }; }
   build() {
-    if (this.g) return; this.g = new THREE.Group(); this.app.car.sprung.add(this.g); const y = .292, mk = (p, r, c) => { const f = new Flow(p, r, c, 5); this.g.add(f.mesh); return f; };
-    this.f = { gb: mk([[1.05, y, 0], [.42, y, 0]], .05, RD_), prop: mk([[.40, y, 0], [.2, y, 0], [-.43, y + .006, 0], [-1.16, y + .041, 0], [RD.x, RD.y, 0]], .044, RD_), fs: mk([[.40, y - .01, 0], [.33, y - .015, -.09], [.29, y - .02, -.165], [FD.x - .10, FD.y, FD.z - .012], [FD.x, FD.y, FD.z]], .026, BL), FL: mk([[FD.x, FD.y, FD.z], [FD.x, FD.y, -.25], [1.4285, .3385, -.80]], .024, BL), FR: mk([[FD.x, FD.y, FD.z], [FD.x, FD.y + .02, .15], [1.4285, .3385, .80]], .024, BL), RL: mk([[RD.x, RD.y, 0], [RD.x, RD.y, -.17], [-1.4285, .3395, -.80]], .028, RD_), RR: mk([[RD.x, RD.y, 0], [RD.x, RD.y, .17], [-1.4285, .3395, .80]], .028, RD_) };
+    if (this.g) return; this.g = new THREE.Group(); this.app.car.sprung.add(this.g); const y = ENG.crankY, mk = (p, r, c) => { const f = new Flow(p, r, c, 5); this.g.add(f.mesh); return f; };
+    this.f = { gb: mk([[1.05, y, 0], [.42, y, 0]], .05, RD_), prop: mk([[.40, y, 0], [.2, y, 0], [-.43, y - .007, 0], [-1.16, y - .018, 0], [RD.x, RD.y, 0]], .044, RD_), fs: mk([[.40, y - .01, 0], [.33, y - .015, -.09], [.29, y - .02, -.165], [FD.x - .10, FD.y, FD.z - .012], [FD.x, FD.y, FD.z]], .026, BL), FL: mk([[FD.x, FD.y, FD.z], [FD.x, FD.y, -.25], [1.4285, .3385, -.80]], .024, BL), FR: mk([[FD.x, FD.y, FD.z], [FD.x, FD.y, .15], [1.4285, .3385, .80]], .024, BL), RL: mk([[RD.x, RD.y, 0], [RD.x, RD.y, -.17], [-1.4285, .3395, -.80]], .028, RD_), RR: mk([[RD.x, RD.y, 0], [RD.x, RD.y, .17], [-1.4285, .3395, .80]], .028, RD_) };
     this.ring = {}; for (const [k, [x, yy, z, s]] of Object.entries(WHEELS)) { const u = { f: { value: 0 }, c: { value: new THREE.Color(k[0] === 'F' ? BL : RD_) }, o: { value: 0 } }; const m = new THREE.Mesh(new THREE.RingGeometry(.365, .392, 96), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: u, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float f,o;uniform vec3 c;varying vec2 p;void main(){float a=fract(atan(p.x,p.y)/6.28318+1.);float k=step(a,min(f,1.));vec3 q=mix(c,vec3(1.,.78,.2),o);gl_FragColor=vec4(mix(vec3(.5),q,k),mix(.22,1.,k));}' })); m.position.set(x, yy, z + s * .16); m.renderOrder = 10; if (s < 0) m.scale.x = -1; this.g.add(m); this.ring[k] = u; }
     this.lab = {}; for (const k of ['FL', 'FR', 'RL', 'RR']) this.lab[k] = h('div', { class: 'wt' });
   }

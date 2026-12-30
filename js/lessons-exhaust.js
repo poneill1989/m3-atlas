@@ -25,7 +25,7 @@ export const LESSONS = [
     id: 'clean', name: 'Cleaning the gas', sub: 'Four catalysts and what happens inside',
     lede: 'Burning gasoline leaves carbon monoxide, unburned fuel and nitrogen oxides. The catalysts turn nearly all of it into carbon dioxide, water and nitrogen.',
     s: ['downpipes', 'cat-bricks', 'under-cats', 'crossover', 'flex-joint', 'exhaust-clamps', 'o2-sensors'], x: ['turbos', 'exhaust'], cut: 1, cam: [[2.15, 1.35, 1.75], [1.02, .22, .10]], flow: 'flow', rpm: 2200,
-    labels: [['cat-bricks', CAT0], ['cat-bricks', UC, 'Second core'], ['downpipes', T1], ['under-cats', UL], ['flex-joint', p(SR, 1.14, .04)], ['o2-sensors', [1.455, .455, .30]]],
+    labels: [['cat-bricks', CAT0], ['cat-bricks', UC, 'Second core'], ['downpipes', T1], ['under-cats', UL], ['flex-joint', p(SR, 1.14, .04)], ['o2-sensors', [1.453, .470, .289]]],
     steps: [
       st('A wall of tiny channels', 'Each core is a ceramic honeycomb with about 400 channels in every square inch. A quart of it has roughly 28 square feet of wall for the gas to touch. A thin coating on that wall carries platinum, palladium and rhodium.', ['cat-bricks', 'downpipes'], [[1.80, .72, .86], [1.385, .35, .295]], { flow: '' }),
       st('Three jobs at once', 'Carbon monoxide picks up oxygen and becomes carbon dioxide. Leftover fuel burns to carbon dioxide and water. Nitrogen oxides give up their oxygen and leave as plain nitrogen. All three only work together when air and fuel are balanced, close to 14.7 parts air to 1 of fuel.', ['cat-bricks', 'under-cats'], [[1.18, .78, .92], [.72, .18, .14]]),
@@ -38,7 +38,7 @@ export const LESSONS = [
     id: 'sense', name: 'Reading the gas', sub: 'Two oxygen sensors per side',
     lede: 'The engine computer cannot see a flame. It reads the leftovers instead, before and after the first catalyst, many times a second.',
     s: ['downpipes', 'o2-sensors', 'cat-bricks', 'exhaust-clamps', 'flex-joint'], x: ['turbos', 'exhaust-manifold', 'crossover'], cut: 1, cam: [[2.0, .98, 1.45], [1.24, .38, .29]], flow: 'flow', rpm: 1800, chart: 'lambda', tools: ['health'],
-    labels: [['o2-sensors', [1.455, .455, .30], 'Ahead of the catalyst'], ['o2-sensors', p(SR, 1.30, .055), 'Behind the catalyst'], ['cat-bricks', CAT0], ['downpipes', T1]],
+    labels: [['o2-sensors', [1.453, .470, .289], 'Ahead of the catalyst'], ['o2-sensors', [1.327, .372, .350], 'Behind the catalyst'], ['cat-bricks', CAT0], ['downpipes', T1]],
     steps: [
       st('Ahead: how far off, and which way', 'This is a wideband sensor. It does not just say rich or lean, it says by how much. It is ready in under 7 seconds and quick enough to tell one cylinder’s gas from the next.', ['o2-sensors', 'downpipes'], [[1.95, .78, .98], [1.44, .42, .30]]),
       st('A deliberate wobble', 'The computer swings the mixture slightly rich, then slightly lean, over and over. The coating soaks up oxygen in the lean half and hands it back in the rich half. The first trace below shows the swing.', ['cat-bricks', 'o2-sensors', 'downpipes'], [[1.84, .80, 1.02], [1.36, .35, .30]]),

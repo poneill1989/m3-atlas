@@ -12,7 +12,7 @@ const uvm = (g, k = 1) => { const p = g.attributes.position, t = new Float32Arra
 export function buildBay(add, E) {
   /* ---- bulkhead: quilted insulation over the steel, bulging round the gearbox ---- */
   { const Z = range(-.70, .7001, .0125), Y = range(.40, .8951, .0125), pad = poly(rpoly([[-.66, .56], [.66, .56], [.66, .872], [-.66, .872]], .05, 5));
-    const rows = Y.map(y => Z.map(z => { const d = pad(z, y), q = Math.abs(Math.sin((z + y) * 26)) * Math.abs(Math.sin((z - y) * 26)); let x = .968 + .016 * sstep(-.004, .014, d) + .006 * sstep(.012, .03, d) * Math.sqrt(q); x += .10 * Math.exp(-((z / .17) ** 4)) * sstep(.66, .44, y); return [x, y, z]; }));
+    const rows = Y.map(y => Z.map(z => { const d = pad(z, y), q = Math.abs(Math.sin((z + y) * 26)) * Math.abs(Math.sin((z - y) * 26)); let x = .968 + .016 * sstep(-.004, .014, d) + .006 * sstep(.012, .03, d) * Math.sqrt(q); x += .10 * Math.exp(-((z / .17) ** 4)) * sstep(.66, .44, y); const o = Math.abs(z) < .150 ? .352 + Math.sqrt(.150 ** 2 - z * z) : 0; return [x, Math.max(y, o), z]; })); // arched over the bell housing
     add('floor', 'insul', uvm(sheet(rows, {}), 2)); add('floor', 'steel', merge(range(-.6, .61, .2).flatMap(z => [.60, .84].map(y => at(cylX(.007, .004, 20), .991, y, z))))); }
   /* ---- cowl tray and cabin filter housings under the wipers ---- */
   { const Z = range(-.62, .6201, .02), T = [[.965, -.055], [1.000, -.050], [1.055, -.047], [1.098, -.050], [1.110, -.062], [1.112, -.092]]; const x0 = z => cowlX(Math.abs(z)) + .010;

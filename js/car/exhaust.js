@@ -29,8 +29,8 @@ export class Route {
 const T0 = TURBO[0], T1 = TURBO[1], O0 = [T0[0] - .074, T0[1], T0[2]], O1 = [T1[0] - .074, T1[1], T1[2]], ZC = .178, ZB = .058;
 const tail = z => [[.52, .172, z * ZC, .10], [.30, .160, z * ZB, .10], [-.815, .168, z * ZB, .13], [-1.16, .176, z * .192, .13], [-1.36, .182, z * .188, .16], [-1.545, .184, z * .134, .12], [-1.60, .1840, z * .1305]];
 /** Main runs. R: cylinders 1–3, front turbo, down the right-hand side. L: cylinders 4–6, rear turbo, crossing under the gearbox to the left. */
-export const SR = new Route([O0, [O0[0] - .027, .388, .259, .03], [O0[0] - .126, .284, .336, .05], [1.205, .288, .342, .08], [1.070, .260, .258, .06], [.985, .182, .188, .05], [.945, .178, ZC, .06], ...tail(1)]);
-export const SL = new Route([O1, [O1[0] - .033, .398, .236, .03], [O1[0] - .118, .292, .190, .05], [1.008, .205, .151, .05], [.966, .143, .080, .045], [.966, .147, -ZC, .062], [.860, .178, -ZC, .11], ...tail(-1)]);
+export const SR = new Route([O0, [O0[0] - .027, .448, .259, .03], [O0[0] - .126, .332, .336, .05], [1.205, .288, .342, .08], [1.070, .260, .258, .06], [.985, .182, .188, .05], [.945, .178, ZC, .06], ...tail(1)]);
+export const SL = new Route([O1, [O1[0] - .033, .458, .236, .03], [O1[0] - .118, .338, .190, .05], [1.008, .205, .151, .05], [.966, .143, .080, .045], [.966, .147, -ZC, .062], [.860, .178, -ZC, .11], ...tail(-1)]);
 /** Outer branch: Y, flap, straight through the silencer, outer tip. Inner branch: Y, into the silencer. IT: inner tailpipe. Right-hand side; mirror for the left. */
 export const TIPS = { y: .300, zi: .257, zo: .363, x0: -2.268, x1: -2.4545 };
 export const SO = new Route([[-1.60, .1840, .1305], [-1.655, .1845, .134, .05], [-1.800, .204, .289, .05], [-1.950, .263, .290, .09], [-2.000, .266, .298, .06], [-2.120, .296, .356, .06], [-2.185, TIPS.y, TIPS.zo, .06], [-2.32, TIPS.y, TIPS.zo]]);
@@ -132,7 +132,7 @@ export function buildExhaust(add, q = 1) {
     const B0 = c0 + .012, B1 = c1 - .012, rm = r - .0022, rb = r - .0062, cell = 1 / .00127, uvF = (x, y) => [x * cell, y * cell], uvS = (s, k) => [s * 60, k * cell], N = o.split || 1, gap = .008, L = (B1 - B0 - gap * (N - 1)) / N; for (let i = 0; i < N; i++) { const s0 = B0 + i * (L + gap), s1 = s0 + L; put(o.brick, 'x_mat', ringOn(S, s0, rb, rm, { arc, dir: -1 }), ringOn(S, s1, rb, rm, { arc }), sliceOn(S, s0, s1, rb, rm, th + A, { sgn: -1 }), sliceOn(S, s0, s1, rb, rm, th - A)); put(o.brick, 'x_brick', ringOn(S, s0, 0, rb, { arc, uv: uvF, dir: -1, rad: 40 }), ringOn(S, s1, 0, rb, { arc, uv: uvF, rad: 40 })); put(o.brick, 'x_brickcut', sliceOn(S, s0, s1, 0, rb, th + A, { uv: uvS, sgn: -1 }), sliceOn(S, s0, s1, 0, rb, th - A, { uv: uvS })); }
     return { R, c0, c1, B0, B1 };
   };
-  const rA = SR.near(V(O0[0] - .036, .390, .259)), rB = SR.near(V(O0[0] - .119, .292, .331)), lA = SL.near(V(O1[0] - .037, .391, .233)), lB = SL.near(V(O1[0] - .111, .301, .194));
+  const rA = SR.near(V(O0[0] - .036, .448, .262)), rB = SR.near(V(O0[0] - .119, .340, .331)), lA = SL.near(V(O1[0] - .037, .451, .234)), lB = SL.near(V(O1[0] - .111, .348, .194));
   const CR = cat(SR, rA - .004, rB + .010, .0495, { id: 'downpipes', brick: 'cat-bricks', cone: .031, look: V(.35, .45, .85).normalize() }), CL = cat(SL, lA - .004, lB + .010, .0505, { id: 'downpipes', brick: 'cat-bricks', cone: .031, look: V(-.10, .30, .95).normalize() });
   const flA = SL.near(V(1.032, .236, .166)), xA = SL.near(V(1.000, .191, .137)), fxA = SR.near(V(1.182, .284, .328)), fxB = SR.near(V(1.100, .263, .276)), uA = SR.x(.905), uL = SL.x(.905, SL.near(V(.971, .147, -.10)));
   /* turbine outlet to can, can to flange */

@@ -26,7 +26,7 @@ export function route(pts, R = .03, fine = 1) {
   const L = P.slice(1).map((p, i) => p.distanceTo(P[i])), use = i => i === 0 || i === n - 2 ? .92 : .5; add(P[0]);
   for (let i = 1; i < n - 1; i++) {
     const b = P[i], u = P[i - 1].clone().sub(b).normalize(), w = P[i + 1].clone().sub(b).normalize(), a = Math.acos(clamp(u.dot(w), -1, 1)), turn = Math.PI - a; if (turn < .03 || !(pts[i][3] || R)) { add(b); continue; }
-    const t = Math.min((pts[i][3] || R) / Math.tan(a / 2), L[i - 1] * use(i - 1), L[i] * use(i)), r = t * Math.tan(a / 2), C = b.clone().add(u.clone().add(w).normalize().multiplyScalar(r / Math.sin(a / 2))), s = b.clone().addScaledVector(u, t).sub(C), ax = V().crossVectors(u, w).normalize(), k = Math.max(2, Math.ceil(turn / (fine < .5 ? .50 : .24)));
+    const t = Math.min((pts[i][3] || R) / Math.tan(a / 2), L[i - 1] * use(i - 1), L[i] * use(i)), r = t * Math.tan(a / 2), C = b.clone().add(u.clone().add(w).normalize().multiplyScalar(r / Math.sin(a / 2))), s = b.clone().addScaledVector(u, t).sub(C), ax = V().crossVectors(u, w).normalize(), k = Math.max(2, Math.ceil(turn / (fine < .5 ? .50 : .265)));
     for (let j = 0; j <= k; j++) add(C.clone().add(s.clone().applyAxisAngle(ax, -turn * j / k)));
   }
   add(P[n - 1]); const m = out.length, T = out.map((p, i) => out[Math.min(m - 1, i + 1)].clone().sub(out[Math.max(0, i - 1)]).normalize()), S = [0]; for (let i = 1; i < m; i++) S.push(S[i - 1] + out[i].distanceTo(out[i - 1]));

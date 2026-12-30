@@ -608,7 +608,7 @@ function trims(b, q) {
 /* ================= floor, body-in-white seen from inside, carpets ================= */
 function floorY(x, a, z0) {
   let y = .185 + .245 * sstep(.165, .105, a) * sstep(1.12, .99, x) * sstep(-1.35, -1.05, x) * lerp(1, .72, sstep(.6, -.4, x)) * lerp(1, .34, sstep(-.46, -.62, x)); y += .36 * sstep(.74, .97, x) * sstep(.10, .2, a); y += .12 * sstep(-.55, -.66, x) + .07 * sstep(-1.05, -1.30, x); return y + .05 * sstep(.70, .79, a) * sstep(-.95, -.85, x) + .024 * sstep(-1.74, -1.82, x) * sstep(.60, .55, a)
-    + .066 * sstep(.275, .235, a) * sstep(.12, .165, a) * sstep(.42, .52, x) * sstep(.86, .74, x); // the tunnel widens at the front to clear the underfloor catalysts
+    + .066 * sstep(.275, .235, a) * sstep(.12, .165, a) * sstep(.42, .52, x) * sstep(.86, .74, x) + lerp(.045, .068, sstep(.90, .96, x)) * sstep(.172, .118, a) * sstep(.20, .36, x) * sstep(1.12, .99, x); // room for the gearbox; the tunnel also widens at the front to clear the underfloor catalysts
 }
 function floorPan(b, add, q) {
   const nx = 92, nz = 60, g = new THREE.PlaneGeometry(1, 1, nx, nz), P = g.attributes.position; const X0 = .98, X1 = -2.30;
