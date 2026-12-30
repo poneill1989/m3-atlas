@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>M3 Competition xDrive, taken apart</title>
+<meta name="description" content="An interactive 3D BMW M3 Competition Sedan with M xDrive. Pull it apart, look inside the S58, and run launch, drivetrain, wind tunnel, brake and driving simulations.">
+<meta name="theme-color" content="#b3b7b9">
+<meta property="og:title" content="M3 Competition xDrive, taken apart">
+<meta property="og:description" content="A 3D M3 you can explode, x-ray, launch and drive. In the browser.">
+<meta property="og:image" content="https://poneill1989.github.io/m3-atlas/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 26 11 6h5L9 26z' fill='%234ea3e0'/%3E%3Cpath d='M11 26 18 6h4l-7 20z' fill='%231d3f8f'/%3E%3Cpath d='M17 26 24 6h5l-7 20z' fill='%23dd2230'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<link rel="modulepreload" href="vendor/three/three.core.js">
+<link rel="modulepreload" href="vendor/three/three.module.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/kernel.js">
+<link rel="modulepreload" href="js/car/body.js">
+<link rel="modulepreload" href="js/car/mech.js">
+<link rel="modulepreload" href="js/stage.js">
+</head>
+<body data-look="day">
+<div id="stage" aria-label="3D view of the car. Drag to orbit, scroll or pinch to zoom."></div>
+<svg id="wires" aria-hidden="true"></svg>
+<div id="calls"></div>
+<div id="tip" role="status"></div>
+<header>
+  <h1>M3 Competition <span>xDrive</span></h1>
+  <div class="tools"><button id="look" type="button">Night studio</button><button id="snd" type="button" aria-pressed="false">Sound off</button></div>
+</header>
+<aside id="panel" aria-live="off"></aside>
+<div id="hud"></div>
+<nav id="modes" aria-label="Modules"></nav>
+<div id="load"><p id="loadmsg">Shaping the body</p><i></i></div>
+<noscript>This page needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
