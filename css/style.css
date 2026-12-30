@@ -14,7 +14,7 @@ body{font:400 15px/1.5 Barlow,system-ui,sans-serif;color:var(--ink);-webkit-font
 button,input,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--front);outline-offset:2px;border-radius:3px}
 header{position:fixed;left:0;right:0;top:0;padding:calc(var(--pad)*.8 + env(safe-area-inset-top)) var(--pad) 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
-h1{font:700 clamp(24px,2.5vw,36px)/1 var(--cond);letter-spacing:-.005em}h1 span{font-weight:500}
+h1{font:700 clamp(24px,2.5vw,36px)/1 var(--cond);letter-spacing:-.005em}h1 span{font-weight:500}h1,.tools button{text-shadow:0 0 3px var(--halo),0 0 8px var(--halo),0 0 14px var(--halo)}
 .tools{display:flex;gap:4px;pointer-events:auto}.tools button{white-space:nowrap;font-size:14px;font-weight:500;padding:7px 11px;border-radius:4px}.tools button:hover{background:var(--fill)}
 
 #modes{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:0 var(--pad) calc(12px + env(safe-area-inset-bottom));pointer-events:none}
@@ -66,3 +66,6 @@ canvas.ch{display:block;width:100%;margin-top:14px}
   #panel h2{font-size:24px}.big b{font-size:29px}
 }
 @media (prefers-reduced-motion:reduce){#load{transition:none}}
+.less{list-style:none;padding:0;margin-top:14px;border-top:1px solid var(--line);counter-reset:n}.less li{border-bottom:1px solid var(--line);counter-increment:n}.less button{width:100%;text-align:left;padding:9px 0 9px 30px;position:relative}.less button::before{content:counter(n);position:absolute;left:2px;top:9px;font:600 19px/1.15 var(--cond);color:var(--mute);font-variant-numeric:tabular-nums}.less b{display:block;font:600 18px/1.2 var(--cond)}.less span{font-size:13.5px;line-height:1.35;color:var(--mute);display:block}.less button:hover b{text-decoration:underline;text-underline-offset:3px}
+.steps{list-style:none;padding:0;margin-top:16px;border-top:1px solid var(--line)}.steps li{border-bottom:1px solid var(--line)}.steps button{width:100%;text-align:left;font:600 18px/1.2 var(--cond);padding:10px 22px 10px 0;position:relative}.steps button::after{content:"";position:absolute;right:4px;top:15px;width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}.steps .on button::after{transform:translateY(4px) rotate(225deg)}.steps .body{display:none;padding:0 0 13px}.steps .on .body{display:block}.steps button:hover{text-decoration:underline;text-underline-offset:3px}
+#panel .pn{gap:10px}#panel .pn .btn{text-align:left}

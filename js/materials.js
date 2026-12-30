@@ -33,6 +33,12 @@ function roundelTex() {
 }
 /* M tricolour + model name; also drives the small fender badge */
 function badgeTex(sub = true) {
+  if (sub) return tex(canvas(704, 320, g => { // 2025 trunk badge: squared letters joined to the stripes, thin silver outline, slanted plate
+    const P = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); }, fill = (p, c) => { P(p); g.fillStyle = c; g.fill(); };
+    const st = [[[92, 8], [149, 8], [81, 220], [26, 220]], [[149, 8], [199, 8], [145, 220], [81, 220]], [[199, 8], [258, 8], [208, 220], [145, 220]]], M = [[258, 8], [332, 8], [338, 104], [372, 8], [443, 8], [432, 220], [366, 220], [378, 120], [342, 220], [280, 220], [306, 124], [250, 220], [208, 220]], N = [[472, 8], [690, 8], [684, 98], [675, 113], [683, 128], [676, 220], [464, 220], [466, 168], [612, 168], [614, 137], [530, 137], [533, 91], [617, 91], [619, 60], [470, 60]];
+    g.clearRect(0, 0, 704, 320); g.lineJoin = 'round'; g.strokeStyle = '#c6cbcf'; g.lineWidth = 11; for (const p of [[[92, 8], [258, 8], [208, 220], [26, 220]], M, N]) { P(p); g.stroke(); }
+    fill(st[0], '#3f9fe4'); fill(st[1], '#1b2f77'); fill(st[2], '#dd2029'); fill(M, '#0b0c0e'); fill(N, '#0b0c0e');
+    fill([[16, 234], [686, 234], [664, 316], [2, 316]], '#0b0c0e'); fill([[34, 258], [116, 258], [107, 290], [25, 290]], '#dfe2e4'); g.fillStyle = '#e6e8ea'; g.font = 'italic 600 76px "Barlow Condensed",sans-serif'; g.textBaseline = 'middle'; g.letterSpacing = '7px'; const k = 516 / g.measureText('competition').width; g.scale(k, 1); g.fillText('competition', 132 / k, 272); }), {});
   return tex(canvas(704, 320, (g, w, h) => { g.clearRect(0, 0, w, h); const H = sub ? 220 : 300, sk = H * .30, bar = (x, bw, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + sk, 8); g.lineTo(x + sk + bw, 8); g.lineTo(x + bw, H); g.lineTo(x, H); g.fill(); };
     bar(26, 50, '#37a5e6'); bar(80, 50, '#1b2f77'); bar(134, 54, '#e2202c'); g.save(); g.transform(1, 0, -.29, 1, 70, 0); g.fillStyle = sub ? '#0c0d0f' : '#dfe2e4'; g.strokeStyle = sub ? '#101113' : '#8d9296'; g.lineWidth = sub ? 7 : 4; g.font = `800 ${H * 1.22}px "Barlow Condensed",sans-serif`; g.textBaseline = 'alphabetic'; g.scale(sub ? 1.20 : 1.36, 1);
     const t = sub ? 'M3' : 'M', x = sub ? 214 : 182; g.strokeText(t, x, H - 6); g.fillText(t, x, H - 6); g.restore(); if (sub) { g.fillStyle = '#0b0c0e'; g.fillRect(4, 236, 668, 80); g.fillStyle = '#e6e8ea'; g.fillRect(20, 262, 78, 26); g.font = 'italic 600 74px "Barlow Condensed",sans-serif'; g.textBaseline = 'middle'; g.letterSpacing = '9px'; g.fillText('competition', 128, 274); } }), {});
@@ -98,8 +104,14 @@ export function makeMaterials() {
     badgeM3: P({ map: badgeTex(true), alphaTest: .5, roughness: .42, specularIntensity: .5, clearcoat: .12, clearcoatRoughness: .2, side: D }),
     badgeM: P({ map: badgeTex(false), alphaTest: .5, roughness: .3, clearcoat: .6, side: D }),
     chrome: S({ color: '#b8bcc0', roughness: .14, metalness: 1, side: D }),
-    drl: tube(S({ color: '#aeb6bd', emissive: '#e6eeff', emissiveIntensity: .66, roughness: .30 })),
-    blueaccent: S({ color: '#0a3a72', emissive: '#0a66b4', emissiveIntensity: .55, roughness: .25, envMapIntensity: .9, side: D, transparent: true, opacity: .62 }),
+    drl: tube(S({ color: '#b4b9bd', emissive: '#f0f4fb', emissiveIntensity: .54, roughness: .30, side: D })),
+    drlsoft: tube(S({ color: '#aab0b5', emissive: '#eaf0f8', emissiveIntensity: .30, roughness: .34, side: D })),
+    drlcore: S({ color: '#c9d2da', emissive: '#f2f6ff', emissiveIntensity: .85, roughness: .22, side: D }),
+    lampbrow: P({ color: '#101215', roughness: .30, metalness: .2, clearcoat: .5, clearcoatRoughness: .15, side: D }),
+    lampbowl: S({ color: '#aab1b8', roughness: .20, metalness: 1, side: D }),
+    projlens: glazed({ color: '#c4d2de', opacity: .10, envMapIntensity: 1.5, ior: 1.8, side: D }),
+    blueaccent: S({ color: '#1f74b4', emissive: '#2388d2', emissiveIntensity: .40, roughness: .30, envMapIntensity: .9, side: D }),
+    bluestep: S({ color: '#0f4c80', emissive: '#1668a8', emissiveIntensity: .30, roughness: .34, side: D }),
     tailglow: S({ color: '#8a0a16', emissive: '#ff1a2c', emissiveIntensity: 1.0, roughness: .4 }),
     tailred: S({ color: '#6a040d', emissive: '#7c0410', emissiveIntensity: .36, roughness: .25 }),
     mirrorglass: S({ color: '#cfd6da', roughness: .02, metalness: 1 }),
@@ -133,6 +145,9 @@ export function makeMaterials() {
     biw: S({ color: '#777d81', metalness: .55, roughness: .5, side: D }),
     coolant: S({ color: '#2d3236', metalness: .7, roughness: .5, side: D }),
     hot2: S({ color: '#8c7a6c', metalness: 1, roughness: .32, side: D }),
+    // inside the engine
+    forged: S({ color: '#8b8d90', metalness: .92, roughness: .44, bumpMap: noiseTex(100, 155), bumpScale: .25, side: D }), graphite: S({ color: '#2b2d30', metalness: .35, roughness: .62, side: D }), gasketsteel: S({ color: '#98a2a8', metalness: .9, roughness: .4, side: D }),
+    chainblue: S({ color: '#46525f', metalness: .92, roughness: .34, side: D }), nylon: S({ color: '#b39a63', metalness: 0, roughness: .5, side: D }), spring: S({ color: '#7d8791', metalness: .95, roughness: .3, side: D }), section: S({ color: '#a3271f', metalness: 0, roughness: .62, side: D }), bore: S({ color: '#b4b8bb', metalness: .95, roughness: .3, side: D }), mark: S({ color: '#f2c200', metalness: 0, roughness: .45, side: D }),
     screen: S({ color: '#000000', emissive: '#ffffff', emissiveMap: screenTex(), emissiveIntensity: .9, roughness: .2, side: D }),
     mblue: S({ color: '#1c69d4', roughness: .4, metalness: .2 }),
   };
