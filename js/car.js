@@ -14,7 +14,7 @@ q=instanceMatrix*q;k=mat3(instanceMatrix)*k;
 vec4 m=modelViewMatrix*q;v=-m.xyz;n=normalMatrix*k;gl_Position=projectionMatrix*m;}`,
   fragmentShader: 'uniform vec3 c;uniform float b,e,p;varying vec3 n,v;void main(){float f=1.-abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(c,b+e*pow(f,p));}',
 });
-const UNDER = new Set(['transmission', 'gearsets', 'transfer-case', 'xdrive-clutch', 'front-shaft', 'front-diff', 'propshaft', 'm-diff', 'm-diff-gears', 'downpipes', 'strut-braces', 'crash-beam', 'battery', 'fuel-tank']);
+const UNDER = new Set(['transmission', 'gearsets', 'transfer-case', 'xdrive-clutch', 'front-shaft', 'front-diff', 'propshaft', 'm-diff', 'm-diff-gears', 'strut-braces', 'crash-beam', 'battery', 'fuel-tank']);
 export class Car {
   constructor(items, M) {
     this.M = M; this.root = new THREE.Group(); this.sprung = new THREE.Group(); this.root.add(this.sprung); this.parts = new Map(); this.nodes = {}; this.inst = {}; this.cut = false; this.wheels = {}; this.meshes = [];
@@ -56,13 +56,13 @@ export class Car {
   }
   /** with the body closed nothing under it can be seen, so leave it out of the draw */
   seal() {
-    let shut = this.e === 0 && !this.open.hood; if (shut) for (const P of this.parts.values()) if (P.own.group === 'body' && P.state !== 'solid') { shut = false; break; }
-    if (shut === this.shut) return; this.shut = shut; for (const P of this.parts.values()) if (P.own.group === 'engine' || UNDER.has(P.own.id || P.base)) for (const m of P.meshes) m.layers.set(shut ? 1 : 0); this.buried = undefined;
+    let shut = this.e === 0 && !this.open.hood && !this.below; if (shut) for (const P of this.parts.values()) if (P.own.group === 'body' && P.state !== 'solid') { shut = false; break; }
+    if (shut === this.shut) return; this.shut = shut; for (const P of this.parts.values()) if (P.own.group === 'engine' || P.own.group === 'cooling' || P.own.group === 'exhaust' && P.base !== 'exhaust-tips' || UNDER.has(P.own.id || P.base)) for (const m of P.meshes) m.layers.set(shut ? 1 : 0); this.buried = undefined;
   }
   /** an assembled engine hides its own insides: skip those too */
   bury() {
-    let on = this.e === 0; if (on) for (const P of this.parts.values()) if (P.own.shuts && P.state !== 'solid') { on = false; break; }
-    if (on === this.buried) return; this.buried = on; for (const P of this.parts.values()) if (P.own.inner) for (const m of P.meshes) m.layers.set(on || this.shut ? 1 : 0);
+    const on = { engine: this.e === 0, exhaust: this.e === 0 }, k = P => P.own.group === 'exhaust' ? 'exhaust' : 'engine'; for (const P of this.parts.values()) if (P.own.shuts && P.state !== 'solid') on[k(P)] = false;
+    const key = on.engine + '|' + on.exhaust; if (key === this.buried) return; this.buried = key; for (const P of this.parts.values()) if (P.own.inner) for (const m of P.meshes) m.layers.set(on[k(P)] || this.shut ? 1 : 0);
   }
   center(P, out = new THREE.Vector3()) { return out.copy(P.center).applyMatrix4(P.group.matrixWorld); }
   /** state: fn(part) -> 'solid' | 'x' | 'dim' | 'hidden' */

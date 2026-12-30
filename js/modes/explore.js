@@ -1,7 +1,7 @@
 // Showroom and Anatomy.
 import * as THREE from 'three';
 import { h, btn, slider, seg, specs } from '../ui.js';
-import { PAINTS, setPaint } from '../materials.js';
+import { PAINTS, PAINT_GROUPS, setPaint } from '../materials.js';
 import { PARTS, GROUPS, INFO } from '../parts.js';
 import { clamp } from '../kernel.js';
 export const hero = w => w < 820 ? [[6.9, 1.75, 3.7], [.1, .66, 0]] : [[6.6, 1.42, 5.35], [.27, .64, 0]];
@@ -12,7 +12,7 @@ export class Showroom {
   constructor(app) { this.app = app; this.paint = PAINTS[0]; this.t = { doors: 0, hood: 0, trunk: 0 }; }
   enter() {
     const { stage, car, panel, M } = this.app; this.states(); car.setExplode(0); const [p, t] = hero(stage.w); stage.flyTo(p, t, 1.4, 26);
-    const name = h('output', {}, this.paint.name), sw = h('div', { class: 'paints', role: 'radiogroup', 'aria-label': 'Paint' }, PAINTS.map(q => h('button', { type: 'button', role: 'radio', 'aria-label': q.name, title: q.name, 'aria-checked': q === this.paint, style: `background:${q.c}`, onclick: e => { this.paint = q; setPaint(M, q); name.textContent = q.name; [...sw.children].forEach(b => b.setAttribute('aria-checked', b === e.currentTarget)); stage.touch(4); } })));
+    const name = h('output', {}, this.paint.name), all = [], sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Paint' }, PAINT_GROUPS.map(([g, t]) => [h('p', { class: 'paintg' }, t), h('div', { class: 'paints' }, PAINTS.filter(q => q.g === g).map(q => { const b = h('button', { type: 'button', role: 'radio', 'aria-label': q.name, title: q.name, 'aria-checked': q === this.paint, class: q.matte ? 'matte' : undefined, style: `background-color:${q.c}`, onclick: () => { this.paint = q; setPaint(M, q); name.textContent = q.name; all.forEach(o => o.setAttribute('aria-checked', o === b)); stage.touch(4); } }); all.push(b); return b; }))]).flat());
     const tg = (k, a, b) => btn(this.t[k] ? b : a, e => { this.t[k] = this.t[k] ? 0 : 1; e.textContent = this.t[k] ? b : a; this.states(); this.look3(k); });
     panel.append(h('h2', {}, '523 hp to all four wheels, or just two'), h('p', {}, 'Drag to orbit, scroll or pinch to move in. Click or tap any part to see what it does.'),
       h('label', { class: 'sl' }, h('span', {}, 'Paint', name)), sw, h('div', { class: 'row' }, tg('doors', 'Open doors', 'Close doors'), tg('hood', 'Open hood', 'Close hood'), tg('trunk', 'Open trunk', 'Close trunk')),
@@ -42,7 +42,7 @@ export class Anatomy {
   set(v) { this.app.car.setExplode(v); this.app.stage.floor.material.uniforms.sh.value = clamp(1 - v * 1.6); this.app.stage.shadow(); }
   near(id) { const s = this.app.stage, L = this.app.car.of(id).filter(P => !P.own.alias); this.app.car.root.updateMatrixWorld(); return L.sort((a, b) => this.app.car.center(a).distanceTo(s.cam.position) - this.app.car.center(b).distanceTo(s.cam.position))[0]; }
   select(id) {
-    const q = INFO[id]; if (!q) return; this.sel = id; this.eT = null; this.labels([]); this.states(); const P = this.near(id), s = this.app.stage, c = this.app.car.center(P), d = s.cam.position.clone().sub(s.ctl.target); if (P.side && Math.abs(P.center.z) > .25) d.z = Math.abs(d.z) * Math.sign(P.center.z); if (['rear-bumper', 'diffuser', 'taillight', 'muffler', 'trunk', 'spoiler', 'rear-window'].includes(id)) d.x = -Math.abs(d.x); if (['front-bumper', 'kidneys', 'splitter', 'headlight', 'hood', 'cooling', 'windshield'].includes(id)) d.x = Math.abs(d.x);
+    const q = INFO[id]; if (!q) return; this.sel = id; this.eT = null; this.labels([]); this.states(); const P = this.near(id), s = this.app.stage, c = this.app.car.center(P), d = s.cam.position.clone().sub(s.ctl.target); if (P.side && Math.abs(P.center.z) > .25) d.z = Math.abs(d.z) * Math.sign(P.center.z); if (['rear-bumper', 'diffuser', 'taillight', 'muffler', 'exhaust-tips', 'exhaust-flaps', 'trunk', 'spoiler', 'rear-window'].includes(id)) d.x = -Math.abs(d.x); if (['front-bumper', 'kidneys', 'splitter', 'headlight', 'hood', 'cooling', 'windshield'].includes(id)) d.x = Math.abs(d.x);
     s.frame(c, Math.max(.10, P.radius), d); const L = PARTS.filter(x => x.group === q.group && !x.alias), i = L.findIndex(x => x.id === id), p = this.app.panel;
     p.replaceChildren(h('button', { class: 'back', type: 'button', onclick: () => this.clear() }, '← All parts'), h('h2', {}, q.name), h('p', {}, q.text), ...[specs(q.specs)].filter(Boolean), h('div', { class: 'pn' }, btn('Previous', () => this.select(L[(i - 1 + L.length) % L.length].id)), btn('Next', () => this.select(L[(i + 1) % L.length].id)))); p.scrollTop = 0;
   }

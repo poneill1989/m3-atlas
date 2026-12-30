@@ -7,6 +7,7 @@ import { buildMech } from './car/mech.js';
 import { Engine } from './audio.js';
 import { Showroom, Anatomy } from './modes/explore.js';
 import { EngineMode } from './modes/engine.js';
+import { ExhaustMode } from './modes/exhaust.js';
 import { XDrive } from './modes/xdrive.js';
 import { LaunchMode } from './modes/launch.js';
 import { Tunnel } from './modes/tunnel.js';
@@ -23,7 +24,7 @@ async function main() {
   const app = window.app = { stage, car, M, audio: new Engine(), panel: $('#panel'), hud: $('#hud'), calls: $('#calls'), wires: $('#wires'), cur: null };
   const snd = $('#snd'), lk = $('#look'); app.sound = v => { app.audio.toggle(v); snd.textContent = v ? 'Sound on' : 'Sound off'; snd.setAttribute('aria-pressed', v); }; app.askSound = () => { if (!app.soundAsked) { app.soundAsked = true; app.sound(true); } }; snd.onclick = () => { app.soundAsked = true; app.sound(!app.audio.on); };
   app.setLook = l => { stage.setLook(l); document.body.dataset.look = l; lk.textContent = l === 'day' ? 'Night studio' : 'Day studio'; $('meta[name=theme-color]').content = l === 'day' ? '#b3b7b9' : '#14171a'; app.cur?.ch?.draw(); }; lk.onclick = () => { app.setLook(stage.look === 'day' ? 'night' : 'day'); app.lookLock = stage.look; };
-  const modes = [Showroom, Anatomy, EngineMode, XDrive, LaunchMode, Tunnel, Brakes, Drive].map(C => new C(app)), rail = document.createElement('div'); $('#modes').append(rail);
+  const modes = [Showroom, Anatomy, EngineMode, ExhaustMode, XDrive, LaunchMode, Tunnel, Brakes, Drive].map(C => new C(app)), rail = document.createElement('div'); $('#modes').append(rail);
   for (const m of modes) { const b = document.createElement('button'); b.type = 'button'; b.textContent = m.label; b.onclick = () => app.go(m.id); m.tab = b; rail.append(b); }
   const shift = () => { const p = app.panel, on = p.childElementCount && getComputedStyle(p).display !== 'none'; if (stage.w < 820) stage.setShift(0, on && app.cur?.id !== 'drive' ? Math.min(p.offsetHeight, stage.h * .42) / 2 + 10 : 0); else stage.setShift(on ? 176 : 0, app.cur?.id === 'drive' ? 0 : 14); }; stage.onResize = shift; new ResizeObserver(shift).observe(app.panel);
   app.go = (id, o) => { const m = modes.find(x => x.id === id); if (!m || (m === app.cur && !o)) return; app.cur?.exit(); app.panel.replaceChildren(); app.hud.replaceChildren(); app.cur = m; document.body.dataset.mode = id; modes.forEach(x => x.tab.setAttribute('aria-current', x === m)); m.tab.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); if (!app.lookLock || id !== 'showroom') app.setLook(app.lookLock || m.look); m.enter(o); app.panel.scrollTop = 0; shift(); history.replaceState(null, '', id === 'showroom' ? location.pathname + location.search : '#' + id); };

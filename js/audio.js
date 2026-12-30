@@ -6,6 +6,7 @@
      audio.set(rpm, load, run = 1, squeal)    call every frame. load 0..1 is throttle, run 0..1 is engine volume (0 also silences the rest of the car), squeal 0..1 is optional tyre squeal
      audio.car({ v, front, rear, brake, abs, hold })   optional, any subset, kept until changed or until run = 0:
                                               v road speed in m/s · front, rear tyre slip 0..1.5 · brake pedal 0..1 · abs 0|1 · hold 0|1 launch control
+                                              flap exhaust flaps 0..1, or -1 to let load and rpm decide · muf 1 full silencing .. 0 none
      audio.shift(+1 | -1, seconds = .1)       one gear change: ignition cut going up, throttle blip going down
 
    HOW IT WORKS
@@ -24,7 +25,7 @@ export function makeSynth(fs) {
   class Band { constructor(f, q) { this.a = this.b = 0; this.set(f, q); } set(f, q) { const g = Math.tan(Math.PI * Math.min(f, fs * .45) / fs), k = 1 / q; this.k = k; this.a1 = 1 / (1 + g * (g + k)); this.a2 = g * this.a1; this.a3 = g * this.a2; } run(x) { const v3 = x - this.b, v1 = this.a1 * this.a + this.a2 * v3, v2 = this.b + this.a2 * this.a + this.a3 * v3; this.a = 2 * v1 - this.a; this.b = 2 * v2 - this.b; this.lo = v2; return v1 * this.k; } } // returns the band, leaves the low-pass in .lo
   class Line { constructor(s) { this.n = 1 << Math.ceil(Math.log2(s * fs)); this.d = new Float32Array(this.n); this.i = 0; } push(x) { this.i = (this.i + 1) & (this.n - 1); this.d[this.i] = x; } at(t) { const p = this.i - t + this.n * 2, k = Math.floor(p), f = p - k; return this.d[k & (this.n - 1)] * (1 - f) + this.d[(k + 1) & (this.n - 1)] * f; } }
 
-  const want = { rpm: 800, load: 0, run: 0, v: 0, front: 0, rear: 0, brake: 0, abs: 0, hold: 0 }, s = { ...want };
+  const want = { rpm: 800, load: 0, run: 0, v: 0, front: 0, rear: 0, brake: 0, abs: 0, hold: 0, flap: -1, muf: 1 }, s = { ...want };
   /* engine */
   const ORDER = [0, 4, 2, 5, 1, 3], EVEN = [1, .955, 1.035, .975, 1.03, .95], RUNNER = [.30, .20, .27, .28, .19, .32]; // per-cylinder strength, and manifold runner length in metres
   let phase = 0, fired = -1, cut = 0, after = 0, blip = 0, fuel = 0, spool = .05, dump = 0, was = 0, flap = 0, sway = 0;
@@ -47,9 +48,9 @@ export function makeSynth(fs) {
     const r = s.rpm / 7200, load = s.load, flow = r * (.12 + .88 * load), d = 16 / fs;
     if (want.load < was - .02 && spool > .35) dump = Math.max(dump, spool * clamp((was - want.load) * 4)); was += (want.load - was) * d * 25; dump *= Math.exp(-d / .16);
     const tgt = clamp((.06 + .94 * Math.max(load, s.hold * .6)) * (s.rpm / 3600)) ** .8; spool += (tgt - spool) * d / (tgt > spool ? .32 : .75);
-    flap += (Math.max(ease(2300, 3900, s.rpm), ease(.45, .8, load)) * (s.run > .01 ? 1 : 0) - flap) * d / .12; fuel = clamp(fuel + (load > .5 ? d * 2.2 * load : -d / 2.2)); cut -= d; if (cut <= 0 && cut > -d) after = 1; blip *= Math.exp(-d / .07);
+    flap += ((want.flap < 0 ? Math.max(ease(2300, 3900, s.rpm), ease(.45, .8, load)) : want.flap) * (s.run > .01 ? 1 : 0) - flap) * d / .12; s.muf += (want.muf - s.muf) * d / .1; fuel = clamp(fuel + (load > .5 ? d * 2.2 * load : -d / 2.2)); cut -= d; if (cut <= 0 && cut > -d) after = 1; blip *= Math.exp(-d / .07);
     G.dn = Math.exp(-1 / (fs * mix(.00095, .00034, Math.min(1, load + blip * .5)))); G.dl = Math.exp(-1 / (fs * .0017)); G.db = Math.exp(-1 / (fs * .0032)); // blowdown is faster at high load
-    G.turb = pole(750 + 2600 * flow + 500 * load); const cs = mix(455, 560, clamp(load * .7 + r * .3)); for (const b of bank) { b.D = b.len / cs * fs; b.m.set(mix(420, 1700 + 1100 * load, flap), .72); } G.echo = mix(.22, .38, load); G.fb = pole(mix(500, 900, load)); G.out = mix(.75, 1, flap); G.rad = pole(420);
+    G.turb = pole(750 + 2600 * flow + 500 * load); const cs = mix(455, 560, clamp(load * .7 + r * .3)); for (const b of bank) { b.D = b.len / cs * fs; b.m.set(mix(4200, mix(420, 1700 + 1100 * load, flap), s.muf), .72); } G.echo = mix(.22, .38, load); G.fb = pole(mix(500, 900, load)); G.out = mix(.75, 1, flap) * mix(1.35, 1, s.muf); G.rad = pole(420);
     G.pump = .50 * (.10 + .90 * load) * (.35 + .65 * r); G.nz = .55 * flow ** .8; rasp.set(900 + 1500 * r, .8); G.intake = (.02 + .98 * load) * (.25 + .75 * r); G.hiss = .055 * flow + .0015; G.turbo = .024 * spool ** 2 * (.25 + .75 * load); G.f1 = 260 + 2350 * spool; whoosh.set(1300 + 1500 * dump, 1.1); G.mech = .10 * (.5 + .5 * r); G.vol = 1 + 1.1 * (1 - load) * (1 - r); // idle is lifted a little so small speakers can show it
     const v = s.v; G.road = .040 * (v / 30) ** 1.6; G.rumble = .085 * (v / 30); G.wind = .050 * (v / 45) ** 3; G.rub = .085 * s.brake ** .8 * Math.min(1, v / 14) ** .7; rub.set(420 + 48 * v, .6); G.shh = .30 * Math.min(1, v / 35); G.wheel = v / (TAU * .3395); G.hole = .016 * s.brake * Math.min(1, v / 7) / (1 + (v / 48) ** 2); G.groan = s.brake > .06 && v > .015 && v < 1.6 ? .55 * (1 - v / 1.6) ** .7 * Math.min(1, s.brake * 1.6) : 0;
     grip += ((s.brake > .02 ? 1 : 0) - grip) * d * 40; for (const [i, k] of [[0, s.front], [1, s.rear]]) kT[i] = ease(.12, .75, k) * (1 - .45 * ease(.9, 1.5, k)); G.scrub = .055 * clamp(s.front + s.rear, 0, 1.6);
@@ -105,7 +106,7 @@ registerProcessor('m3-sound', class extends AudioWorkletProcessor {
 });`], { type: 'text/javascript' }));
 
 export class Engine {
-  constructor() { this.on = false; this.s = { rpm: 800, load: 0, run: 0, v: 0, front: 0, rear: 0, brake: 0, abs: 0, hold: 0 }; }
+  constructor() { this.on = false; this.s = { rpm: 800, load: 0, run: 0, v: 0, front: 0, rear: 0, brake: 0, abs: 0, hold: 0, flap: -1, muf: 1 }; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination); c.resume();

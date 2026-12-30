@@ -3,7 +3,7 @@ import { h, btn, seg, chart, plot, hud } from '../ui.js';
 import { launch, SURF, MPH, CAR } from '../sim.js';
 import { Smoke, Skids } from '../fx.js';
 import { clamp, lerp } from '../kernel.js';
-const outside = P => ['body', 'cabin'].includes(P.own.group) || ['tire', 'rim', 'disc', 'caliper', 'muffler'].includes(P.base);
+const outside = P => ['body', 'cabin'].includes(P.own.group) || ['tire', 'rim', 'disc', 'caliper', 'exhaust-tips'].includes(P.base);
 export { outside };
 export class LaunchMode {
   id = 'launch'; label = 'Launch'; look = 'night';

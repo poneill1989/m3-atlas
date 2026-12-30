@@ -1,7 +1,9 @@
 // Part catalogue: what it is, where it goes when the car comes apart, and what is worth knowing.
 // off = [x, y, z] metres at full explosion (z is mirrored for left-hand parts); win = slice of the slider it moves in.
+import { EXHAUST } from './parts-exhaust.js';
+import { COOLING } from './parts-cooling.js';
 export const GROUPS = [
-  { id: 'body', name: 'Body' }, { id: 'engine', name: 'S58 engine' }, { id: 'driveline', name: 'Driveline' }, { id: 'chassis', name: 'Chassis' }, { id: 'cabin', name: 'Cabin' },
+  { id: 'body', name: 'Body' }, { id: 'engine', name: 'S58 engine' }, { id: 'driveline', name: 'Driveline' }, { id: 'exhaust', name: 'Exhaust' }, { id: 'cooling', name: 'Cooling and electronics' }, { id: 'chassis', name: 'Chassis' }, { id: 'cabin', name: 'Cabin' },
 ];
 const p = (id, group, name, off, win, text, specs = [], o = {}) => ({ id, group, name, off, win, text, specs, ...o });
 export const PARTS = [
@@ -74,9 +76,8 @@ export const PARTS = [
   p('m-diff', 'driveline', 'Active M Differential', [-.10, .45, 0], [.5, .92], 'An electronically controlled multi-plate lock between the rear wheels. It can go from open to locked before the inside tyre has time to spin.', [['Lock', 'Variable, electronic'], ['Final drive', '3.15']], { call: 1 }),
   p('m-diff-gears', 'driveline', 'Ring gear and lock', [-.10, .84, 0], [.54, .98], 'The hypoid ring and pinion turn drive through 90°. The copper plates beside them are the M lock.'),
   p('half-shafts', 'driveline', 'Half-shafts', [0, .42, 0], [.5, .92], 'Constant-velocity joints at both ends keep drive smooth as the wheels steer and travel.'),
-  p('downpipes', 'driveline', 'Downpipes and catalysts', [0, .16, .30], [.46, .9], 'Straight off the turbine outlets into close-coupled catalysts, so they heat up quickly after a cold start.'),
-  p('exhaust', 'driveline', 'Exhaust pipes', [0, .08, 0], [.46, .88], 'Two separate pipes from the turbos to the rear muffler, with a centre resonator between.', [['Layout', 'Dual, straight-through']]),
-  p('muffler', 'driveline', 'Rear muffler', [-.55, .08, 0], [.4, .84], 'Electrically operated flaps open or bypass the muffler. The M Sound button is the switch.', [['Outlets', '4 × 100 mm']], { call: 1 }),
+  ...EXHAUST,
+  ...COOLING,
   /* chassis */
   p('tire', 'chassis', 'Tyres', [0, .30, 1.32], [.06, .5], 'Staggered: wider at the rear, where most of the torque goes.', [['Front', '275/35 ZR19'], ['Rear', '285/30 ZR20']]),
   p('rim', 'chassis', 'Forged wheels', [0, .30, .98], [.10, .54], 'Forging aligns the metal grain, so the spokes can be thinner than on a cast wheel of the same strength.', [['Front', '19 × 9.5 in'], ['Rear', '20 × 10.5 in']], { call: 1 }),
@@ -92,7 +93,6 @@ export const PARTS = [
   p('shear-panel', 'chassis', 'Shear panel', [0, .0, 0], [.36, .8], 'A flat aluminium plate that ties the front subframe together from below.'),
   p('rear-subframe', 'chassis', 'Rear subframe', [0, .12, 0], [.4, .84], 'Carries the differential and every rear link.'),
   p('strut-braces', 'chassis', 'Strut-tower bracing', [.10, 1.95, 0], [.3, .72], 'Joins the two front towers to each other, to the bulkhead and to the nose. Less flex up here means the steering answers sooner.', [['Material', 'Aluminium']]),
-  p('cooling', 'chassis', 'Cooling pack', [.85, .45, 0], [.24, .66], 'Radiators for engine coolant, charge air, engine oil and transmission oil, stacked behind the kidneys and in the outer intakes.', [['Circuits', 'High- and low-temperature']]),
   p('crash-beam', 'chassis', 'Bumper beams', [1.10, .50, 0], [.14, .54], 'Extruded aluminium beams on crush cans that absorb low-speed impacts before the shell is involved.'),
   p('fuel-tank', 'chassis', 'Fuel tank', [0, .62, 0], [.44, .88], 'Saddle-shaped to straddle the driveshaft, low and ahead of the rear axle.', [['Capacity', '15.6 gal']]),
   p('battery', 'chassis', 'Battery', [-.35, 1.25, .25], [.4, .84], 'In the trunk, well behind the engine, to help weight distribution.'),

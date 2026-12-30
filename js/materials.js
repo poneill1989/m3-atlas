@@ -1,20 +1,50 @@
 import * as THREE from 'three';
 import { wheelMaterials } from './car/wheels.js';
 import { cabinMaterials } from './car/cabin.js';
+import { exhaustMaterials } from './car/exhaust.js';
+import { coolingMaterials } from './car/cooling-mats.js';
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 const tex = (c, { srgb = true, rep = null, an = 8 } = {}) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(...rep); t.anisotropy = an; return t; };
 const rnd = (s => () => (s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0, ((s ^ s >>> 14) >>> 0) / 4294967296))(7);
 
 export const PAINTS = [
-  { id: 'iom', name: 'Isle of Man Green', c: '#0a5a3c', m: .72, r: .34, f: .55 },
-  { id: 'yellow', name: 'São Paulo Yellow', c: '#c9d21a', m: 0, r: .5, f: 0 },
-  { id: 'toronto', name: 'Toronto Red', c: '#9e0f1b', m: .62, r: .34, f: .5 },
-  { id: 'portimao', name: 'Portimao Blue', c: '#12429a', m: .66, r: .34, f: .55 },
-  { id: 'brooklyn', name: 'Brooklyn Grey', c: '#8e989d', m: .6, r: .38, f: .45 },
-  { id: 'white', name: 'Alpine White', c: '#e6e8e7', m: 0, r: .5, f: 0 },
-  { id: 'black', name: 'Black Sapphire', c: '#0b0d11', m: .55, r: .36, f: .6 },
-  { id: 'frozen', name: 'Frozen Portimao', c: '#1d4c9c', m: .62, r: .46, f: .5, matte: true },
+  { g: 'std', id: 'iom', name: 'Isle of Man Green', c: '#0a5a3c', m: 0.72, r: 0.34, f: 0.55 },
+  { g: 'std', id: 'yellow', name: 'São Paulo Yellow', c: '#c9d21a', m: 0, r: 0.5, f: 0 },
+  { g: 'std', id: 'toronto', name: 'Toronto Red', c: '#9e0f1b', m: 0.62, r: 0.34, f: 0.5 },
+  { g: 'std', id: 'portimao', name: 'Portimao Blue', c: '#12429a', m: 0.66, r: 0.34, f: 0.55 },
+  { g: 'std', id: 'brooklyn', name: 'Brooklyn Grey', c: '#8e989d', m: 0.6, r: 0.38, f: 0.45 },
+  { g: 'std', id: 'skyscraper', name: 'Skyscraper Grey', c: '#5a5c5f', m: 0.68, r: 0.36, f: 0.5 },
+  { g: 'std', id: 'white', name: 'Alpine White', c: '#e6e8e7', m: 0, r: 0.5, f: 0 },
+  { g: 'std', id: 'black', name: 'Black Sapphire', c: '#0b0d11', m: 0.55, r: 0.36, f: 0.6 },
+  { g: 'ind', id: 'tanzanite', name: 'Tanzanite Blue II', c: '#0b2350', m: 0.74, r: 0.33, f: 0.7 },
+  { g: 'ind', id: 'sanmarino', name: 'San Marino Blue', c: '#0f3f9e', m: 0.7, r: 0.33, f: 0.6 },
+  { g: 'ind', id: 'velvet', name: 'Velvet Blue', c: '#1c2050', m: 0.7, r: 0.34, f: 0.6 },
+  { g: 'ind', id: 'voodoo', name: 'Voodoo Blue', c: '#0d4f97', m: 0, r: 0.5, f: 0 },
+  { g: 'ind', id: 'laguna', name: 'Laguna Seca Blue', c: '#2b7dbf', m: 0, r: 0.5, f: 0 },
+  { g: 'ind', id: 'dravit', name: 'Dravit Grey', c: '#39352f', m: 0.72, r: 0.36, f: 0.75 },
+  { g: 'ind', id: 'oxide', name: 'Oxide Grey II', c: '#54524f', m: 0.7, r: 0.37, f: 0.55 },
+  { g: 'ind', id: 'malachite', name: 'Malachite Green', c: '#0c3a30', m: 0.7, r: 0.34, f: 0.6 },
+  { g: 'ind', id: 'signal', name: 'Signal Green', c: '#0f7a2f', m: 0, r: 0.5, f: 0 },
+  { g: 'ind', id: 'mantis', name: 'Verde Mantis', c: '#4b9417', m: 0.3, r: 0.42, f: 0.3 },
+  { g: 'ind', id: 'speed', name: 'Speed Yellow', c: '#e2ab00', m: 0, r: 0.5, f: 0 },
+  { g: 'ind', id: 'dakar', name: 'Dakar Yellow', c: '#cf9110', m: 0, r: 0.5, f: 0 },
+  { g: 'ind', id: 'fire', name: 'Fire Red', c: '#a30b18', m: 0.4, r: 0.38, f: 0.35 },
+  { g: 'ind', id: 'imola', name: 'Imola Red', c: '#76070f', m: 0.15, r: 0.44, f: 0.1 },
+  { g: 'ind', id: 'aventurin', name: 'Aventurin Red', c: '#560914', m: 0.74, r: 0.33, f: 0.75 },
+  { g: 'jub', id: 'interlagos', name: 'Interlagos Blue', c: '#1b2f8c', m: 0.72, r: 0.33, f: 0.6 },
+  { g: 'jub', id: 'techno', name: 'Techno Violet', c: '#3a2352', m: 0.7, r: 0.34, f: 0.6 },
+  { g: 'jub', id: 'limerock', name: 'Lime Rock Grey', c: '#8a8d8f', m: 0.62, r: 0.38, f: 0.45 },
+  { g: 'jub', id: 'cinnabar', name: 'Cinnabar Red', c: '#a61d12', m: 0, r: 0.5, f: 0 },
+  { g: 'jub', id: 'fireorange', name: 'Fire Orange III', c: '#ca3c06', m: 0, r: 0.48, f: 0 },
+  { g: 'fro', id: 'frozen', name: 'Frozen Portimao Blue', c: '#1d4c9c', m: 0.62, r: 0.46, f: 0.5, matte: true },
+  { g: 'fro', id: 'fblack', name: 'Frozen Black', c: '#17181a', m: 0.6, r: 0.48, f: 0.5, matte: true },
+  { g: 'fro', id: 'fdark', name: 'Frozen Dark Grey', c: '#3d4043', m: 0.64, r: 0.47, f: 0.5, matte: true },
+  { g: 'fro', id: 'fpure', name: 'Frozen Pure Grey', c: '#8b8f91', m: 0.6, r: 0.47, f: 0.45, matte: true },
+  { g: 'fro', id: 'fwhite', name: 'Frozen Brilliant White', c: '#dcdfe1', m: 0.35, r: 0.5, f: 0.3, matte: true },
+  { g: 'fro', id: 'forange', name: 'Frozen Orange', c: '#c4511a', m: 0.62, r: 0.46, f: 0.5, matte: true },
 ];
+/* Where each colour was offered. Shades are matched by eye, since BMW publishes no screen values. */
+export const PAINT_GROUPS = [['std', 'Standard at launch'], ['ind', 'BMW Individual'], ['jub', '50 Jahre BMW M, US and Canada'], ['fro', 'Frozen (matte)']];
 function flakes() {
   const n = 256, c = canvas(n, n, (g) => { const d = g.createImageData(n, n); for (let i = 0; i < n * n; i++) { const a = rnd() * 6.283, k = rnd() ** 2 * 70; d.data.set([128 + Math.cos(a) * k, 128 + Math.sin(a) * k, 235, 255], i * 4); } g.putImageData(d, 0, 0); });
   const t = tex(c, { srgb: false, rep: [15, 15], an: 16 }); return t;
@@ -151,7 +181,7 @@ export function makeMaterials() {
     screen: S({ color: '#000000', emissive: '#ffffff', emissiveMap: screenTex(), emissiveIntensity: .9, roughness: .2, side: D }),
     mblue: S({ color: '#1c69d4', roughness: .4, metalness: .2 }),
   };
-  Object.assign(M, wheelMaterials(), cabinMaterials()); return M;
+  Object.assign(M, wheelMaterials(), cabinMaterials(), exhaustMaterials(), coolingMaterials()); return M;
 }
 export function setPaint(M, p) {
   for (const k of ['paint']) { const m = M[k]; m.color.set(p.c); m.metalness = p.m; m.roughness = p.r; m.normalScale.set(p.f * .16, p.f * .16); m.clearcoat = p.matte ? .35 : 1; m.clearcoatRoughness = p.matte ? .42 : .025; }

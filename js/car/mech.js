@@ -1,7 +1,9 @@
 // Everything under the skin. Car frame: +x nose, +y up, +z right-hand side. Metres.
 import { buildWheels } from './wheels.js';
 import { buildCabin } from './cabin.js';
-import { buildS58, TURBO } from './s58.js';
+import { buildS58 } from './s58.js';
+import { buildExhaust } from './exhaust.js';
+import { buildCooling } from './cooling.js';
 import { ENG, cylX0 } from './s58kin.js';
 import * as THREE from 'three';
 import { TAU, lerp, clamp, sstep, merge, at, both, mirrorZ, box, cyl, cylX, cylZ, lathe, latheX, latheZ, sph, torus, tube, rod, helix, extrude, ribbon, oval, rpoly, spl, range } from '../kernel.js';
@@ -65,7 +67,7 @@ function driveline(add) {
   const y = .292, bell = latheX([[.128, 1.075], [.132, 1.070], [.130, 1.045], [.118, .98], [.106, .93], [.108, .90], [.108, .72], [.102, .69], [.090, .60], [.078, .52], [.074, .46], [.078, .44], [.078, .43], [0, .43]].map(([r, x]) => [r, x]), 56);
   const ribs = []; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; ribs.push(at(box(.16, .012, .005, .002), .80, Math.sin(a) * .108, Math.cos(a) * .108, -a, 0, 0)); } for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; ribs.push(at(cylX(.007, .026, 6), 1.062, Math.sin(a) * .122, Math.cos(a) * .122)); }
   for (const x of [.89, .83, .77, .71]) ribs.push(at(torus(.1085, .0028, 56, 8), x, 0, 0, 0, Math.PI / 2, 0));
-  add('transmission', 'cast', at(merge([bell, ribs]), 0, y, 0)); add('transmission', 'plastic', merge([at(box(.42, .055, .21, .016), .76, y - .118, 0), range(.60, .92, .045).map(x => at(box(.006, .012, .18, .002), x, y - .148, 0))])); add('transmission', 'dark', merge([at(cyl(.026, .05, 20), .68, y - .03, -.115, Math.PI / 2, 0, 0), at(box(.09, .05, .03, .008), .74, y + .03, .115)]));
+  add('transmission', 'cast', at(merge([bell, ribs]), 0, y, 0)); add('transmission', 'plastic', merge([at(box(.38, .055, .21, .016), .74, y - .118, 0), range(.58, .90, .045).map(x => at(box(.006, .012, .18, .002), x, y - .148, 0))])); add('transmission', 'dark', merge([at(cyl(.026, .05, 20), .68, y - .03, -.115, Math.PI / 2, 0, 0), at(box(.09, .05, .03, .008), .74, y + .03, .115)]));
   // internal planetary sets, visible in x-ray
   const pl = []; [[.93, .072], [.80, .068], [.70, .064], [.60, .058]].forEach(([x, R]) => { pl.push(at(torus(R, .007, 48, 8), x, 0, 0, 0, Math.PI / 2, 0), at(cylX(.024, .03, 28), x, 0, 0)); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; pl.push(at(cylX(.0185, .026, 20), x, Math.cos(a) * (R - .025), Math.sin(a) * (R - .025))); } }); pl.push(at(cylX(.014, .60, 20), .74, 0, 0)); add('gearsets', 'steel', merge(pl), { node: 'gears', pos: [0, y, 0] });
   add('gearsets', 'copper', merge([at(torus(.082, .030, 56, 20), 1.0, y, 0, 0, Math.PI / 2, 0, [1, 1, 1.15])]));
@@ -83,16 +85,6 @@ function driveline(add) {
   add('m-diff', 'cast', merge([at(sph(.120, 40, 26), RD.x, RD.y, 0, 0, 0, 0, [1.05, .92, .88]), at(cylX(.055, .15, 36, .072), RD.x + .165, RD.y, 0), at(cylZ(.082, .27, 40), RD.x, RD.y, 0), at(cylZ(.056, .33, 36), RD.x, RD.y, 0), range(-3, 3, 1).map(i => at(box(.018, .10, .005, .002), RD.x - .115, RD.y - .01, i * .021)), [-1, 1].map(s => at(box(.05, .04, .05, .012), RD.x + .10, RD.y + .075, s * .10))])); add('m-diff', 'dark', merge([at(cylZ(.034, .08, 28), RD.x + .06, RD.y + .098, .055), at(box(.07, .035, .05, .008), RD.x + .06, RD.y + .098, -.02)]));
   const ring = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; ring.push(at(box(.010, .007, .024, .001, 1), Math.cos(a) * .074, Math.sin(a) * .074, .030, .25, 0, a)); } add('m-diff-gears', 'steel', merge([ring, at(latheZ([[.030, .020], [.076, .018], [.076, .040], [.030, .046], [.030, .020]], 56), 0, 0, 0)]), { node: 'crown', pos: [RD.x, RD.y, 0] });
   const mp = []; for (let i = 0; i < 9; i++) mp.push(at(latheZ([[.020, -.0014], [.050, -.0014], [.050, .0014], [.020, .0014], [.020, -.0014]], 40), RD.x, RD.y, -.055 - i * .0062)); add('m-diff-gears', 'copper', merge(mp)); add('m-diff-gears', 'iron', at(latheX([[.012, .0], [.026, .002], [.016, .040], [.014, .16], [0, .16]], 28), RD.x + .035, RD.y, 0));
-}
-
-/* ================= exhaust ================= */
-function exhaust(add) {
-  const Y = ENG.crankY, z1 = .115, z2 = .195, t1 = [TURBO[0][0] - .074, TURBO[0][1], TURBO[0][2]], t2 = [TURBO[1][0] - .074, TURBO[1][1], TURBO[1][2]];
-  add('downpipes', 'exhaust', merge([tube([t1, [t1[0] - .05, Y + .115, .262], [t1[0] - .16, Y + .03, .305], [1.10, .235, .285], [.92, .185, z2 + .02], [.70, .165, z2]], .031, { rad: 20, seg: 80 }), tube([t2, [t2[0] - .05, Y + .11, .24], [t2[0] - .13, Y + .01, .225], [.92, .19, z1 + .025], [.70, .165, z1]], .031, { rad: 20, seg: 70 }), at(cylX(.050, .13, 36), 1.045, .213, .258, 0, .15, .12), at(cylX(.050, .13, 36), 1.02, .225, .170, 0, .30, .20)]));
-  add('exhaust', 'exhaust', merge([tube([[.70, .165, z1], [.3, .155, z1], [.05, .155, z1 - .01]], .031, { rad: 20 }), tube([[.70, .165, z2], [.3, .155, z2], [.05, .155, z2 - .01]], .031, { rad: 20 }), at(box(.44, .11, .24, .045, 4), -.15, .158, .148), tube([[-.36, .155, z1], [-.7, .155, z1 - .02], [-1.0, .175, .10], [-1.25, .19, .13], [-1.62, .20, .16], [-1.82, .235, .16]], .031, { rad: 20, seg: 80 }), tube([[-.36, .155, z2], [-.7, .155, z2], [-1.0, .175, .19], [-1.25, .19, .24], [-1.62, .20, .27], [-1.82, .235, .27]], .031, { rad: 20, seg: 80 })]));
-  const muff = extrude(rpoly([[-.105, -.085, .06], [.105, -.085, .06], [.115, .0, .06], [.105, .085, .06], [-.105, .085, .06], [-.115, 0, .06]], .06, 6), .92, { bevel: .014 }); add('muffler', 'exhaust', merge([at(muff, -2.02, .270, 0), [-.30, -.1, .1, .30].map(z => at(box(.225, .175, .008, .06, 2), -2.02, .270, z))]));
-  add('muffler', 'exhaust', merge([-1, 1].flatMap(s => [.285, .405].map(z => tube([[-2.11, .262, s * z], [-2.25, .262, s * z], [-2.34, .262, s * z]], .033, { rad: 20 }))))); add('muffler', 'dark', merge([-1, 1].map(s => at(cyl(.020, .05, 20), -2.19, .325, s * .345))));
-  const tip = latheX([[.0405, -2.20], [.0465, -2.30], [.0478, -2.444], [.0474, -2.4515], [.0462, -2.4545], [.0446, -2.4535], [.0432, -2.4480]], 72), bore = latheX([[.0432, -2.4480], [.0422, -2.40], [.0400, -2.33], [.0360, -2.30], [.0005, -2.30]], 56), four = g => merge([-1, 1].flatMap(s => [.257, .363].map(z => at(g, 0, .300, s * z)))); add('muffler', 'tip', four(tip)); add('muffler', 'tipbore', four(bore));
 }
 
 /* ================= suspension, steering, structure ================= */
@@ -116,10 +108,6 @@ function chassis(add) {
   const kn = [-1.43, .3395, .665]; S('rear-suspension', 'alu', [at(cylZ(.050, .07, 36), DIM.xr, DIM.rr, .700), ribbon([[-1.40, .50, .625], [-1.42, .40, .668], [-1.43, .28, .675], [-1.44, .205, .668]], [1, 0, 0], oval(.026, .034, 14)), ribbon([[-1.45, .200, .668], [-1.48, .185, .54], [-1.50, .235, .38]], [0, 1, 0], [[.018, .055], [.018, -.055], [.004, -.06], [-.014, -.05], [-.014, .05], [.004, .06]])]);
   S('rear-suspension', 'steel', [[-1.33, .47, .645, -1.24, .42, .42], [-1.45, .485, .635, -1.50, .43, .40], [-1.32, .235, .672, -1.17, .27, .41], [-1.56, .285, .668, -1.64, .285, .42]].flatMap(([a, b, c, d, e, f]) => [rod([a, b, c], [d, e, f], .0125, 18), at(sph(.020, 18, 12), a, b, c), at(cylX(.022, .040, 22), d, e, f)]));
   S('rear-suspension', 'dark', [rod([-1.52, .22, .60], [-1.60, .60, .565], .025, 26), at(cyl(.040, .03, 28), -1.605, .635, .562)]); S('rear-suspension', 'steel', [rod([-1.59, .55, .57], [-1.605, .64, .562], .010)]); S('rear-springs', 'mblue', [at(helix(.055, .23, 5, .0072, 170), -1.40, .375, .485)]); S('rear-suspension', 'rubber', [at(cyl(.058, .016, 32), -1.40, .492, .485), at(cyl(.058, .016, 32), -1.40, .255, .485)]);
-  /* cooling pack */
-  const fins = (w, h, x, y, z, t = .035) => { const g = [at(box(t, .022, w, .005), x, y + h / 2, z), at(box(t, .022, w, .005), x, y - h / 2, z), at(box(t, h, .024, .005), x, y, z + w / 2), at(box(t, h, .024, .005), x, y, z - w / 2)]; for (let i = 1; i < h / .012; i++) g.push(new THREE.BoxGeometry(t * .8, .0022, w).translate(x, y - h / 2 + i * .012, z)); return g; };
-  add('cooling', 'coolant', merge([fins(.62, .40, 2.005, .535, 0, .034), fins(.60, .30, 2.055, .54, 0, .020), both(merge(fins(.17, .20, 1.99, .40, .60, .045))), fins(.52, .10, 2.03, .255, 0, .04)]));
-  add('cooling', 'plastic', merge([at(torus(.185, .012, 56, 10), 1.955, .535, 0, 0, Math.PI / 2, 0), at(cylX(.045, .05, 32), 1.945, .535, 0), Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return at(box(.010, .135, .034, .004), 1.955, .535 + Math.cos(a) * .115, Math.sin(a) * .115, a, .5, 0); })])); add('cooling', 'rubber', merge([hose([[1.99, .70, -.25], [1.88, .73, -.22], [1.76, .62, -.12], [1.70, .50, -.07]], .018), hose([[1.99, .37, .25], [1.88, .33, .24], [1.76, .32, .16], [1.70, .33, .12]], .018)]));
   add('crash-beam.F', 'alu', merge([ribbon([[2.10, .52, -.62], [2.145, .52, -.35], [2.16, .52, 0], [2.145, .52, .35], [2.10, .52, .62]], [1, 0, 0], [[.0, .055], [.0, -.055], [-.045, -.055], [-.045, .055]]), both(at(box(.20, .09, .08, .01), 1.99, .52, .53))])); add('crash-beam.R', 'alu', merge([ribbon([[-2.35, .50, -.60], [-2.385, .50, -.3], [-2.395, .50, 0], [-2.385, .50, .3], [-2.35, .50, .60]], [-1, 0, 0], [[.0, .05], [.0, -.05], [-.04, -.05], [-.04, .05]]), both(at(box(.14, .09, .08, .01), -2.27, .50, .48))]));
   /* fuel tank + battery */
   add('fuel-tank', 'plastic', merge([both(at(box(.40, .23, .42, .06, 4), -.86, .335, .345)), at(box(.32, .08, .34, .03, 3), -.90, .42, 0), tube([[-.95, .44, .52], [-1.10, .60, .70], [-1.36, .76, .76], [-1.575, .845, .785]], .024, { rad: 16, seg: 40 })])); add('fuel-tank', 'dark', merge([at(cyl(.07, .02, 40), -.86, .455, .33), range(-1, 1, 1).map(i => at(box(.42, .004, .028, .002), -.86, .219, .345 + i * .10))]));
@@ -129,5 +117,5 @@ const latheYcup = r => lathe([[.028, -.012], [r, -.004], [r + .004, .006], [r, .
 
 export function buildMech(q = 1) {
   const out = [], add = (part, mat, geo, o = {}) => out.push({ part, mat, geo, ...o });
-  buildWheels(add, q); buildS58(add, q); driveline(add); exhaust(add); chassis(add); buildCabin(add, q); return out;
+  buildWheels(add, q); buildS58(add, q); driveline(add); buildExhaust(add, q); chassis(add); buildCooling(add, q); buildCabin(add, q); return out;
 }

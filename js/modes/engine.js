@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { h, btn, slider, seg, big, chart, plot, specs } from '../ui.js';
 import { INFO, PARTS } from '../parts.js';
 import { LESSONS, DEEP } from '../lessons.js';
+import { coolingFlows } from '../lessons-cooling.js';
 import { Labels } from '../callouts.js';
 import { torque, hpAt, LBFT } from '../sim.js';
 import { Flow } from '../fx.js';
@@ -46,6 +47,7 @@ export class EngineMode {
     fl('cold', [[2.05, .43, -.26], [1.92, .44, -.30], [1.76, .50, -.31], [XF - .01, iy - .055, iz - .055], [XF - .05, iy - .035, iz - .028]], .0095, CO, 10); fl('cold', [[XF - .05, iy - .030, iz - .028], [1.40, iy - .025, iz - .028], [XB + .05, iy - .020, iz - .028], [XB + .035, iy, iz], [XB + .05, iy + .020, iz + .028], [1.40, iy + .025, iz + .028], [XF - .05, iy + .030, iz + .028]], .0095, CO, 10); fl('cold', [[XF - .05, iy + .030, iz + .028], [1.74, .60, -.30], [1.90, .66, -.33], [2.05, .66, -.28]], .0095, CO, 10); fl('cold', [[2.05, .66, -.28], [2.06, .60, .22], [2.06, .53, -.22], [2.06, .46, .22], [2.05, .43, -.26]], .008, CO, 10);
     /* fuel: pumps to rail to injectors */
     const PA = 58 * R, rz = -.0062 - .0940 * Math.sin(.10), ry = TOP + .003 + .0940 * Math.cos(.10); for (const x of FUELX) { const p = [x, TOP + VG.camE[1] + Math.cos(PA) * .060, VG.camE[0] + Math.sin(PA) * .060]; fl('fuel', [[p[0] + .02, p[1], p[2]], [p[0] + .044, p[1], p[2]], [p[0] + .058, p[1] + .012, p[2] - .010], [p[0] + .055, TOP + .19, .060], [p[0] + .050, TOP + .188, .015], [p[0] + .046, TOP + .150, rz + .006], [p[0] + .0455, ry, rz]], .0042, '#43c59e', 26); } fl('fuel', [[XB + .03, ry, rz], [1.40, ry, rz], [XF - .03, ry, rz]], .0046, '#43c59e', 20); for (const i of SIX) fl('fuel', [[c(i), ry, rz], [c(i), TOP + .05, -.0110], [c(i), TOP + .004, -.0064]], .0028, '#43c59e', 26);
+    for (const f of coolingFlows(this.app.car)) { g.add(f.mesh); this.flows.push(f); }
     this.labels = new Labels(this.app, id => this.part(id));
   }
 
@@ -65,7 +67,7 @@ export class EngineMode {
   apart(v) { if (v !== this.eT) v ? this.light(1, 1.5, [1.36, 1.0, 0]) : this.light(1); this.eT = v; }
 
   home(first) {
-    this.L = null; this.step = -1; this.sel = null; this.ch = null; const p = this.app.panel; p.replaceChildren(); this.tools = [];
+    this.L = null; this.step = -1; this.sel = null; this.ch = null; const p = this.app.panel; p.replaceChildren(); this.tools = []; if (this.view !== 'apart') this.light(1);
     this.states(); this.relabel(); if (this.view === 'apart') this.fly(APART.cam, first ? 1.6 : 1.4); else this.fly(LESSONS[0].cam, first ? 1.6 : 1.4);
     p.append(h('h2', {}, 'Learn the S58, running'), h('p', {}, 'Pick a lesson, or click any part to see what it is and how it works.'),
       seg('View', [['cut', 'Cutaway'], ['apart', 'Exploded'], ['full', 'Complete']], this.view, v => { this.view = v; this.apart(v === 'apart' ? 1 : 0); this.states(); this.relabel(); this.fly(v === 'apart' ? APART.cam : v === 'full' ? [[2.75, 1.15, 1.75], [1.42, .48, .03]] : LESSONS[0].cam, v === 'apart' ? 2.6 : 1.8); }),
@@ -80,7 +82,7 @@ export class EngineMode {
   fires() { return this.cy = h('div', { class: 'cyl' }, Array.from({ length: 6 }, (_, i) => h('div', {}, h('b', {}, i + 1), h('span', {}, '')))); }
 
   lesson(i, keep) {
-    const l = LESSONS[i], p = this.app.panel; this.L = l; this.li = i; this.step = -1; this.sel = null; this.cy = null; if (!keep) { this.target = l.rpm; this.slow = l.slow; Object.assign(this.tune, TUNE); } this.view = 'cut'; this.apart(0); this.states(); this.relabel(); this.fly(l.cam, 1.6); p.replaceChildren();
+    const l = LESSONS[i], p = this.app.panel; this.L = l; this.li = i; this.step = -1; this.sel = null; this.cy = null; if (!keep) { this.target = l.rpm; this.slow = l.slow; Object.assign(this.tune, TUNE); } this.view = 'cut'; this.apart(0); this.light(1, ...(l.light || [])); this.states(); this.relabel(); this.fly(l.cam, 1.6); p.replaceChildren();
     this.rows = l.steps.map((s, k) => { const b = h('div', { class: 'body' }, h('p', {}, s.x)), e = h('li', {}, h('button', { type: 'button', 'aria-expanded': 'false', onclick: () => this.go(this.step === k ? -1 : k) }, s.t), b); return e; });
     p.append(h('button', { class: 'back', type: 'button', onclick: () => this.home() }, '← All lessons'), h('h2', {}, l.name), h('p', {}, l.lede), ...this.tool(l), this.out(l), l.chart ? this.graph(l.chart) : '', h('ol', { class: 'steps' }, this.rows), this.speed(false),
       h('div', { class: 'pn' }, i ? btn('Previous', () => this.lesson(i - 1)) : h('span'), btn(i < LESSONS.length - 1 ? 'Next: ' + LESSONS[i + 1].name : 'Back to the start', () => i < LESSONS.length - 1 ? this.lesson(i + 1) : this.home()))); p.scrollTop = 0;
@@ -89,9 +91,9 @@ export class EngineMode {
 
   /* ---------- one part ---------- */
   part(id) {
-    const q = INFO[id]; if (!q || !['engine', 'driveline', 'chassis'].includes(q.group)) return; const d = DEEP[id] || {}, p = this.app.panel, back = this.sel ? this.from : this.L ? ['lesson', this.li] : ['home']; this.from = back; this.sel = id; this.cy = null; this.states(); this.labels.set([]);
+    const q = INFO[id]; if (!q || !['engine', 'driveline', 'chassis', 'cooling'].includes(q.group)) return; const d = DEEP[id] || {}, p = this.app.panel, back = this.sel ? this.from : this.L ? ['lesson', this.li] : ['home']; this.from = back; this.sel = id; this.cy = null; this.states(); this.labels.set([]);
     const { stage: s, car } = this.app; car.root.updateMatrixWorld(); const P = car.of(id).find(x => !x.own.alias), c = car.center(P), dir = s.cam.position.clone().sub(s.ctl.target); s.frame(c, clamp(P.radius * .92, .06, .6), dir);
-    const L = PARTS.filter(x => x.group === 'engine' && !x.alias), i = L.findIndex(x => x.id === id), see = d.see && LESSONS.findIndex(l => l.id === d.see); this.ch = null; this.big = null; this.tools = [];
+    const L = PARTS.filter(x => x.group === (q.group === 'cooling' ? 'cooling' : 'engine') && !x.alias), i = L.findIndex(x => x.id === id), see = d.see && LESSONS.findIndex(l => l.id === d.see); this.ch = null; this.big = null; this.tools = [];
     p.replaceChildren(h('button', { class: 'back', type: 'button', onclick: () => this.leave() }, back[0] === 'home' ? '← All lessons' : '← ' + LESSONS[back[1]].name), h('h2', {}, q.name), h('p', {}, q.text), ...[d.how && h('h3', {}, 'How it works'), d.how && h('p', {}, d.how), d.eng && h('h3', {}, 'The engineering'), d.eng && h('p', {}, d.eng), specs(q.specs)].filter(Boolean), see >= 0 && see !== undefined ? h('div', { class: 'row' }, btn('Lesson: ' + LESSONS[see].name, () => this.lesson(see))) : '', i < 0 ? '' : h('div', { class: 'pn' }, btn('Previous part', () => this.part(L[(i - 1 + L.length) % L.length].id)), btn('Next part', () => this.part(L[(i + 1) % L.length].id)))); p.scrollTop = 0;
   }
   leave() { const b = this.from; this.sel = null; if (b[0] === 'home') this.home(); else this.lesson(b[1], true); }
@@ -101,10 +103,10 @@ export class EngineMode {
   states() {
     const { car, stage } = this.app, L = this.L || LESSONS[0], S = this.step >= 0 ? L.steps[this.step] : null, sel = this.sel, solid = new Set(L.s), ghost = new Set(L.x), on = S && new Set(S.on), eng = P => P.own.group === 'engine';
     const cutOn = this.view === 'cut' && !this.eT && (sel ? sel !== 'engine-block' && L.s.includes('block-cut') : S ? S.on.includes('block-cut') : L.s.includes('block-cut')); car.cut = cutOn;
-    const base = P => P.own.cut ? 'block-cut' : P.own.alias || P.base, lead = P => { const b = base(P); if (S) return on.has(b) ? 'solid' : solid.has(b) ? L.id === 'overview' ? 'dim' : 'x' : ghost.has(b) && !S.quiet ? 'dim' : 'hidden'; if (b === 'engine-block' && cutOn) return 'hidden'; return solid.has(b) ? 'solid' : ghost.has(b) ? 'x' : 'hidden'; };
+    const base = P => P.own.cut ? 'block-cut' : P.own.alias || P.base, lead = P => { if (P.own.cut && P.own.group === 'exhaust') return 'hidden'; const b = base(P); if (S) return on.has(b) ? 'solid' : S.only ? S.only.includes(b) ? 'x' : 'hidden' : solid.has(b) ? L.id === 'overview' ? 'dim' : 'x' : ghost.has(b) && !S.quiet ? 'dim' : 'hidden'; if (b === 'engine-block' && cutOn) return 'hidden'; return solid.has(b) ? 'solid' : ghost.has(b) ? 'x' : 'hidden'; };
     car.setStates(P => {
       if (sel && this.view !== 'cut') return eng(P) ? P.base === sel ? 'solid' : 'dim' : 'hidden';
-      if (sel) return P.base === sel ? (P.own.cut ? 'hidden' : 'solid') : eng(P) && lead(P) !== 'hidden' && !P.own.cut ? 'dim' : 'hidden';
+      if (sel) return P.base === sel ? (P.own.cut ? 'hidden' : 'solid') : (eng(P) || P.own.group === 'cooling') && lead(P) !== 'hidden' && !P.own.cut ? 'dim' : 'hidden';
       if (this.view !== 'cut' || this.e > .001) return eng(P) && !P.own.cut && P.base !== 'air-boxes' ? 'solid' : this.view === 'full' && P.base === 'downpipes' ? 'solid' : 'hidden';
       return lead(P);
     }); if (sel) car.cut = false; stage.shadow();
@@ -146,10 +148,10 @@ export class EngineMode {
 
   /* ---------- every frame ---------- */
   update(dt) {
-    const { car, audio, stage, M = car.M } = this.app, tgt = this.rev ? 7150 : this.target, k = this.rev ? 5200 : tgt > this.rpm ? 4200 : 3400; this.rpm += clamp(tgt - this.rpm, -k * dt, k * dt); this.th += ((this.rev ? 1 : this.rpm < tgt - 30 ? .8 : .18) - this.th) * Math.min(1, dt * 7); audio.set(this.rpm, this.th, 1); M.hot.emissiveIntensity = Math.pow(clamp((this.rpm - 3500) / 3700), 2) * .55;
+    const { car, audio, stage, M = car.M } = this.app, tgt = this.rev ? 7150 : this.target, k = this.rev ? 5200 : tgt > this.rpm ? 4200 : 3400; this.rpm += clamp(tgt - this.rpm, -k * dt, k * dt); this.th += ((this.rev ? 1 : this.rpm < tgt - 30 ? .8 : .18) - this.th) * Math.min(1, dt * 7); audio.set(this.rpm, this.th, Math.min(1, this.rpm / 500)); M.hot.emissiveIntensity = Math.pow(clamp((this.rpm - 3500) / 3700), 2) * .55;
     if (Math.abs(this.e - this.eT) > .0005) { const was = this.e; this.e += clamp(this.eT - this.e, -dt / 2.2, dt / 2.2); if (Math.abs(this.e - this.eT) < .001) this.e = this.eT; car.setExplode(this.e); stage.shadow(); if (this.e === 0 || was === 0 || this.e === 1) this.states(); if (this.e === 1) this.relabel(); }
     const lp = !this.paused && !this.sel && this.L?.steps[this.step]?.loop; if (lp) { let q = this.a; if (q < lp[0] - .01 && q + 720 <= lp[1]) q += 720; if (q < lp[0] - .01 || q > lp[1] + 40) q = lp[0]; if (q >= lp[1]) { this.wait = (this.wait || 0) + dt; if (this.wait > .7) { q = lp[0]; this.wait = 0; } } else q = Math.min(lp[1], q + this.rpm * 6 * dt / this.slow); this.a = q % 720; }
-    else if (!this.paused) this.a = (this.a + this.rpm * 6 * dt / this.slow) % 720; else if (this.a !== +this.hand?.input.value) this.hand?.set(Math.round(this.a)); const a = this.a, N = car.nodes, spin = this.paused ? 0 : dt; poseEngine(car, a, this.tune); for (const g of [0, 1]) N['spool' + g].rotation.x += spin * (4 + this.rpm / 260) * (g ? 1 : 1.04); N.throttle.rotation.z = -Math.PI / 2 * .06 - .12 * (1 - this.th);
+    else if (!this.paused) this.a = (this.a + this.rpm * 6 * dt / this.slow) % 720; else if (this.a !== +this.hand?.input.value) this.hand?.set(Math.round(this.a)); const a = this.a, N = car.nodes, spin = this.paused ? 0 : dt; poseEngine(car, a, this.tune); for (const g of [0, 1]) N['spool' + g].rotation.x += spin * (this.rpm < 1 ? 0 : 4 + this.rpm / 260) * (g ? 1 : 1.04); N.throttle.rotation.z = -Math.PI / 2 * .06 - .12 * (1 - this.th);
     /* gas in the cylinders */
     const L = this.L || LESSONS[0], S = this.step >= 0 ? L.steps[this.step] : null, inside = this.view === 'cut' && !this.sel && !this.eT && this.e === 0 && (S ? S.on.includes('pistons') : L.s.includes('pistons')), C = this.C ||= { fire: new THREE.Color('#ffd9a0'), burn: new THREE.Color('#ff7a22'), ex: new THREE.Color('#a8674a'), air: new THREE.Color('#5fb4f2'), hi: new THREE.Color('#8d5bd6') };
     for (let i = 0; i < 6; i++) {
@@ -157,7 +159,7 @@ export class EngineMode {
       const sp = inside && (c > 702 || c < 4); this.spark[i].visible = sp; if (sp) this.spark[i].material.opacity = .9; const s = this.spray[i], on = inside && this.view === 'cut' && c > 400 && c < 474; s.visible = on; if (on) { s.material.uniforms.a.value = .85 * Math.min(1, (c - 400) / 8, (474 - c) / 8); s.material.uniforms.t.value = a; s.scale.setScalar(Math.min(1, H / .055)); }
       if (this.cy) { const d = this.cy.children[i], q = Math.floor(c / 180) % 4, t = d.lastChild; if (t.textContent !== STROKES[q]) { t.textContent = STROKES[q]; d.className = q === 0 ? 'fire' : ''; } }
     }
-    const show = this.view === 'cut' && !this.sel && this.e === 0, fl = .25 + this.rpm / 7200 * 1.6; for (const f of this.flows) f.step(spin, fl * (f.k === 'oil' ? 1.1 : f.k === 'hot' || f.k === 'cold' ? .8 : 2.2), show && L.flows.includes(f.k) && !(S && (S.quiet || L.id === 'overview' && this.step)) ? (f.k === 'oil' ? .85 : .32 + .5 * this.rpm / 7200 + (f.k === 'hot' || f.k === 'cold' ? .3 : 0)) : 0);
+    const show = this.view === 'cut' && !this.sel && this.e === 0, fl = .25 + this.rpm / 7200 * 1.6; for (const f of this.flows) f.step(spin, fl * (f.k === 'oil' ? 1.1 : f.k === 'hot' || f.k === 'cold' ? .8 : 2.2), show && (S?.flows || L.flows).includes(f.k) && !(S && (S.quiet && !S.flows || L.id === 'overview' && this.step)) ? (f.k === 'oil' ? .85 : .32 + .5 * this.rpm / 7200 + (f.k === 'hot' || f.k === 'cold' ? .3 : 0)) : 0);
     if (this.big && this.outF) this.big.set(this.outF()); this.fr = (this.fr || 0) + 1; if (this.ch && (this.kind !== 'power' ? this.fr % 2 === 0 && (!this.paused || this._ha !== a) : Math.abs(this.rpm - (this.cr || 0)) > 12)) { this.cr = this.rpm; this._ha = a; this.ch.draw(); } if (this.rev) this.sl?.set(this.rpm);
     this.labels.draw(V3); if (!this.paused || this._pa !== a || Math.abs(this.rpm - tgt) > 1 || this.e !== this.eT) { stage.shadow(); stage.touch(); } this._pa = a;
   }

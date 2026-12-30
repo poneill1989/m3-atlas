@@ -524,7 +524,7 @@ function wheel(b, q) {
 const cw = lut([-.38, -.02, .05, .24, .42, .56], [.0935, .0955, .1040, .1080, .1200, .1300]), ct = lut([-.38, .0, .06, .25, .33, .44, .56], [.606, .604, .582, .588, .594, .608, .624]);
 function centreConsole(b, q) {
   const id = 'console', C = (m, ...g) => b.put(id, m, ...g), xs = along(x => x, -.372, .575, Math.round(40 * q));
-  const sec = x => { const w = cw(x), y = ct(x), P = [[w + .012, .185], [w + .010, .32], [w + .006, .46], [w + .002, y - .055], [w, y - .022], [w - .003, y - .010], [w - .011, y - .003], [w - .022, y - .001]]; return [...P, [0, y - .001], ...P.map(([a, c]) => [-a, c]).reverse()].map(([z, h]) => [x, h, z]); };
+  const sec = x => { const w = cw(x), y = ct(x), P = [[w + .012, clamp(floorY(x, w + .012) + .006, .19, .31)], [w + .010, .32], [w + .006, .46], [w + .002, y - .055], [w, y - .022], [w - .003, y - .010], [w - .011, y - .003], [w - .022, y - .001]]; return [...P, [0, y - .001], ...P.map(([a, c]) => [-a, c]).reverse()].map(([z, h]) => [x, h, z]); };
   C('c_leather', skin(xs.map(sec), { flip: false })); { const e = sec(-.372), m = new Mesh(), o = m.v(-.372, .42, 0, -1, 0, 0); e.forEach(p => m.v(...p, -1, 0, 0)); for (let i = 0; i < e.length; i++) m.tri(o, 1 + i, 1 + (i + 1) % e.length); C('c_plastic', m); }
   for (const s of [1, -1]) for (const d of [.030, .037]) C('c_stitch', stitch({ p: along(x => [x, ct(x) - d, s * (cw(x) + .0026)], -.01, .50, 50), n: Array(51).fill([0, 0, s]) }));
   /* carbon deck, sliding lid, satin rails */
@@ -607,18 +607,19 @@ function trims(b, q) {
 
 /* ================= floor, body-in-white seen from inside, carpets ================= */
 function floorY(x, a, z0) {
-  let y = .185 + .245 * sstep(.165, .105, a) * sstep(.98, .85, x) * sstep(-1.35, -1.05, x) * lerp(1, .72, sstep(.6, -.4, x)) * lerp(1, .34, sstep(-.46, -.62, x)); y += .36 * sstep(.74, .97, x) * sstep(.10, .2, a); y += .12 * sstep(-.55, -.66, x) + .07 * sstep(-1.05, -1.30, x); return y + .05 * sstep(.70, .79, a) * sstep(-.95, -.85, x);
+  let y = .185 + .245 * sstep(.165, .105, a) * sstep(1.12, .99, x) * sstep(-1.35, -1.05, x) * lerp(1, .72, sstep(.6, -.4, x)) * lerp(1, .34, sstep(-.46, -.62, x)); y += .36 * sstep(.74, .97, x) * sstep(.10, .2, a); y += .12 * sstep(-.55, -.66, x) + .07 * sstep(-1.05, -1.30, x); return y + .05 * sstep(.70, .79, a) * sstep(-.95, -.85, x) + .024 * sstep(-1.74, -1.82, x) * sstep(.60, .55, a)
+    + .066 * sstep(.275, .235, a) * sstep(.12, .165, a) * sstep(.42, .52, x) * sstep(.86, .74, x); // the tunnel widens at the front to clear the underfloor catalysts
 }
 function floorPan(b, add, q) {
   const nx = 92, nz = 60, g = new THREE.PlaneGeometry(1, 1, nx, nz), P = g.attributes.position; const X0 = .98, X1 = -2.30;
-  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const k = i * (nx + 1) + j, x = lerp(X0, X1, j / nx), W = x > -.95 ? .80 : x > -1.85 ? .575 : lerp(.70, .62, clamp((-1.85 - x) / .4)), z = lerp(-1, 1, i / nz) * W, a = Math.abs(z); let y = floorY(x, a) + .0035 * Math.sin(x * 60) * sstep(.2, .25, a) * sstep(.70, .65, a) * sstep(-.5, -.3, x) * sstep(.75, .6, x); if (x < -1.62 && a < .32) y -= .16 * sstep(-1.62, -1.72, x) * sstep(.32, .27, a) * sstep(-2.28, -2.18, x); P.setXYZ(k, x, y, z); }
+  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const k = i * (nx + 1) + j, x = lerp(X0, X1, j / nx), W = x > -.95 ? .80 : x > -1.85 ? .575 : lerp(.70, .62, clamp((-1.85 - x) / .4)), z = lerp(-1, 1, i / nz) * W, a = Math.abs(z); let y = floorY(x, a) + .0035 * Math.sin(x * 60) * sstep(.2, .25, a) * sstep(.70, .65, a) * sstep(-.5, -.3, x) * sstep(.75, .6, x); P.setXYZ(k, x, y, z); }
   g.computeVertexNormals(); add('floor', 'floorpan', g);
-  add('floor', 'biw', merge([both(merge([at(box(1.86, .15, .085, .012), -.02, .238, .800), at(box(.60, .10, .075, .012), 1.72, .50, .54), at(box(.62, .10, .07, .012), -1.72, .46, .56), rod([1.05, .52, .56], [1.45, .50, .545], .038, 14)])), at(box(.05, .06, 1.5, .012), .30, .175, 0), at(box(.05, .06, 1.5, .012), -.35, .175, 0), at(box(.05, .10, 1.26, .012), -.98, .30, 0)]));
+  add('floor', 'biw', merge([both(merge([at(box(1.86, .15, .085, .012), -.02, .238, .800), at(box(.60, .10, .075, .012), 1.72, .50, .54), at(box(.62, .10, .07, .012), -1.72, .46, .56), rod([1.05, .52, .56], [1.45, .50, .545], .038, 14)])), [.30, -.35].flatMap(x => [-1, 1].map(s => at(box(.05, .06, .56, .012), x, .175, s * .47))), at(box(.05, .10, 1.26, .012), -.98, .30, 0)]));
   add('floor', 'biw', merge([at(box(.014, .52, 1.12, .004), -1.345, .70, 0, 0, 0, .22), at(box(.36, .012, 1.18, .004), -1.58, .962, 0)]));
   /* carpet over the visible floor, mats, parcel shelf */
   const F = (z, x, o) => { o[0] = x; o[1] = Math.max(floorY(x, Math.abs(z)), .20 * sstep(.8, .6, x)) + .016 + .0; o[2] = z; return o; }, fl = (m, ...s) => b.put('floor', m, ...s);
-  fl('c_carpet', sheet(F, (z, x) => Math.min(.742 - Math.abs(z), .935 - x, x + .64), [-.745, .745, -.645, .94], .028 / q, { rim: 0 }));
-  fl('c_carpet', skin([along(z => [.934, .17, z], -.744, .744, 6), along(z => [.934, .50, z], -.744, .744, 6), along(z => [.940, .80, z], -.744, .744, 6)]));
+  fl('c_carpet', sheet(F, (z, x) => Math.min(.742 - Math.abs(z), .935 - x, Math.max(x + .64, Math.min(Math.abs(z) - .47, x + .955))), [-.745, .745, -.96, .94], .028 / q, { rim: 0 }));
+  fl('c_carpet', skin([along(z => [.934, clamp(floorY(.934, Math.abs(z)) + .004, .19, .499), z], -.744, .744, 60), along(z => [.934, .50, z], -.744, .744, 60), along(z => [.940, .80, z], -.744, .744, 60)]));
   for (const s of [1, -1]) { for (const [xa, xb, z] of [[.70, .15, s * .415], [-.40, -.555, s * .40]]) { const p = rr(.46, xa - xb, .035, 4).map(([a, c]) => [a + z, c + (xa + xb) / 2]), f = poly(p); fl('c_carpet', sheet((w, x, o) => { F(w, x, o); o[1] += .009; return o; }, f, [z - .235, z + .235, xb - .01, xa + .01], .035 / q, { rim: .008, r: .002 })); fl('c_leather', cord(trace((w, x, o) => { F(w, x, o); o[1] += .0085; return o; }, p), .0032, true)); } }
   { const S = (z, x, o) => { o[0] = x; o[1] = .984 + .058 * sstep(-1.77, -1.885, x) ** 1.2; o[2] = z; return o; }, sw = lut([-1.88, -1.60, -1.46, -1.29], [.598, .655, .705, .716]), gr = [1, -1].map(s => poly(rr(.24, .13, .03, 4).map(([a, c]) => [a + s * .37, c - 1.56]))); fl('c_headliner', sheet(S, (z, x) => Math.min(sw(x) - Math.abs(z), -1.300 - x, x + 1.876, -gr[0](z, x), -gr[1](z, x)), [-.73, .73, -1.88, -1.29], .03 / q, { rim: .010, r: .002 })); for (const g of gr) fl('c_mesh', sheet((z, x, o) => { S(z, x, o); o[1] -= .001; return o; }, (z, x) => g(z, x) + .002, g === gr[0] ? [.24, .50, -1.64, -1.48] : [-.50, -.24, -1.64, -1.48], .03, { rim: 0 })); fl('c_gloss', rbox(.034, .022, .20, .006).off(-1.780, .998, 0)); }
 }
